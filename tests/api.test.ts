@@ -21,7 +21,7 @@ describe('auth, completions, cards, and leaderboard', () => {
 
     const registered = await agent.post('/api/auth/register').send({
       email: 'Player@Example.com',
-      username: '@Patrao',
+      username: '@GoaPlayer',
       password: 'susegad',
       guestProgress: [
         {
@@ -35,7 +35,7 @@ describe('auth, completions, cards, and leaderboard', () => {
       ],
     })
     expect(registered.status).toBe(200)
-    expect(registered.body.profile.username).toBe('patrao')
+    expect(registered.body.profile.username).toBe('goaplayer')
     expect(registered.body.minted[0].rarity).toBe('holo')
     expect(store.transfers).toHaveLength(1)
 
@@ -67,7 +67,7 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(catalog.body.cards).toHaveLength(41)
 
     const board = await agent.get('/api/leaderboard?scope=alltime')
-    expect(board.body.rows[0].username).toBe('patrao')
+    expect(board.body.rows[0].username).toBe('goaplayer')
     expect(board.body.me.rank).toBe(1)
     expect(board.body.rows[0].holoCount).toBe(1)
   })
@@ -92,12 +92,12 @@ describe('auth, completions, cards, and leaderboard', () => {
     const { app } = appWithStore()
     await request(app).post('/api/auth/register').send({
       email: 'one@example.com',
-      username: 'Patrao',
+      username: 'GoaOne',
       password: 'susegad',
     })
     const again = await request(app).post('/api/auth/register').send({
       email: 'two@example.com',
-      username: 'patrao',
+      username: 'goaone',
       password: 'susegad',
     })
     expect(again.status).toBe(409)
@@ -113,7 +113,7 @@ describe('auth, completions, cards, and leaderboard', () => {
       password: 'susegad',
       avatarId: 'scooter',
     })
-    expect(registered.body.profile.avatarId).toBe('scooter')
+    expect(registered.body.profile.avatarId).toBe('bot')
     expect(registered.body.profile.coins).toBe(30)
 
     const updated = await agent.patch('/api/profile/avatar').send({ avatarId: 'lighthouse' })
@@ -121,14 +121,14 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(updated.body.profile.avatarId).toBe('crab')
   })
 
-  it('defaults new accounts to the patrao portrait and maps legacy palm', async () => {
+  it('defaults new accounts to the crab avatar and maps legacy palm', async () => {
     const { app } = appWithStore()
     const created = await request(app).post('/api/auth/register').send({
-      email: 'patrao@example.com',
-      username: 'patraofan',
+      email: 'crabfan@example.com',
+      username: 'crabfan',
       password: 'susegad',
     })
-    expect(created.body.profile.avatarId).toBe('patrao')
+    expect(created.body.profile.avatarId).toBe('crab')
 
     const legacy = await request(app).post('/api/auth/register').send({
       email: 'legacy@example.com',
@@ -137,6 +137,64 @@ describe('auth, completions, cards, and leaderboard', () => {
       avatarId: 'palm',
     })
     expect(legacy.body.profile.avatarId).toBe('patrao')
+
+    const portrait = await request(app).post('/api/auth/register').send({
+      email: 'surferfan@example.com',
+      username: 'surferfan',
+      password: 'susegad',
+      avatarId: 'surfer',
+    })
+    expect(portrait.body.profile.avatarId).toBe('shades')
+  })
+
+  it('reserves character usernames except for the owner account', async () => {
+    const { app, store } = appWithStore()
+
+    for (const username of ['crab', 'Patrao', 'COCO']) {
+      const denied = await request(app).post('/api/auth/register').send({
+        email: `${username.toLowerCase()}fan@example.com`,
+        username,
+        password: 'susegad',
+      })
+      expect(denied.status).toBe(409)
+      expect(denied.body.error).toBe('That username is reserved — please pick another!')
+    }
+
+    const owner = await request(app).post('/api/auth/register').send({
+      email: 'GoAshirts@gmail.com',
+      username: 'Patrao',
+      password: 'susegad',
+    })
+    expect(owner.status).toBe(200)
+    expect(owner.body.profile.username).toBe('patrao')
+
+    const ownerAgain = request.agent(app)
+    const login = await ownerAgain.post('/api/auth/login').send({
+      email: 'goashirts@gmail.com',
+      password: 'susegad',
+    })
+    expect(login.status).toBe(200)
+    const keep = await ownerAgain.patch('/api/profile/username').send({ username: 'patrao' })
+    expect(keep.status).toBe(200)
+    expect(keep.body.profile.username).toBe('patrao')
+
+    const player = request.agent(app)
+    await player.post('/api/auth/register').send({
+      email: 'keeper@example.com',
+      username: 'keepergoa',
+      password: 'susegad',
+    })
+    const existing = store.findUserByUsername('keepergoa')
+    expect(existing).toBeTruthy()
+    existing!.username = 'crab'
+    const avatar = await player.patch('/api/profile/avatar').send({ avatarId: 'sun' })
+    expect(avatar.status).toBe(200)
+    expect(avatar.body.profile.username).toBe('crab')
+    expect(avatar.body.profile.avatarId).toBe('sun')
+
+    const blocked = await player.patch('/api/profile/username').send({ username: 'COCO' })
+    expect(blocked.status).toBe(409)
+    expect(blocked.body.error).toBe('That username is reserved — please pick another!')
   })
 
   it('awards referral coins once on the first puzzle completion', async () => {

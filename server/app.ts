@@ -6,12 +6,14 @@ import { isKnownAvatarId, resolveAvatarId } from '../src/game/avatars.ts'
 import { getISTDateString } from '../src/game/daily.ts'
 import {
   hashPassword,
+  canClaimUsername,
   isValidEmail,
   isValidUsername,
   normalizeEmail,
   normalizeUsername,
   readSession,
   signSession,
+  USERNAME_RESERVED,
   verifyPassword,
 } from './auth.ts'
 import { MemoryStore } from './memory.ts'
@@ -80,9 +82,13 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       const username = normalizeUsername(String(req.body.username ?? ''))
       const password = String(req.body.password ?? '')
       const displayName = String(req.body.displayName ?? username)
-      const avatarId = String(req.body.avatarId ?? 'patrao')
+      const avatarId = String(req.body.avatarId ?? 'crab')
       if (!isValidEmail(email) || !isValidUsername(username) || password.length < 6) {
         res.status(400).json({ error: 'Check email, @username, and a password of 6+ characters.' })
+        return
+      }
+      if (!canClaimUsername(username, email)) {
+        res.status(409).json({ error: USERNAME_RESERVED })
         return
       }
       if (await maybe(store.findUserByUsername(username))) {
@@ -164,6 +170,47 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       profile: await profileWithRanks(userId),
       googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID),
     })
+  })
+
+  app.patch('/api/profile/username', async (req, res) => {
+    const userId = currentUserId(req)
+    if (!userId) {
+      res.status(401).json({ error: 'Sign in to change your username.' })
+      return
+    }
+    const user = await maybe(store.getUser(userId))
+    if (!user) {
+      res.status(401).json({ error: 'Sign in to change your username.' })
+      return
+    }
+    const username = normalizeUsername(String(req.body.username ?? ''))
+    if (!isValidUsername(username)) {
+      res.status(400).json({ error: 'Pick a username of 3–20 letters, numbers, or underscores.' })
+      return
+    }
+    if (username !== user.username.toLowerCase() && !canClaimUsername(username, user.email)) {
+      res.status(409).json({ error: USERNAME_RESERVED })
+      return
+    }
+    if (username === user.username.toLowerCase()) {
+      res.json({ profile: await profileWithRanks(userId) })
+      return
+    }
+    const taken = await maybe(store.findUserByUsername(username))
+    if (taken && taken.id !== userId) {
+      res.status(409).json({ error: USERNAME_TAKEN })
+      return
+    }
+    try {
+      await maybe(store.updateUsername(userId, username))
+      res.json({ profile: await profileWithRanks(userId) })
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        res.status(409).json({ error: USERNAME_TAKEN })
+        return
+      }
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Could not update username' })
+    }
   })
 
   app.patch('/api/profile/avatar', async (req, res) => {

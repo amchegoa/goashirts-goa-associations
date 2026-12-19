@@ -101,6 +101,19 @@ export class MemoryStore {
     return publicProfile(user)
   }
 
+  updateUsername(userId: string, username: string) {
+    const user = this.users.get(userId)
+    if (!user) throw new Error('User not found')
+    const taken = this.findUserByUsername(username)
+    if (taken && taken.id !== userId) {
+      const error = new Error('That username is already taken — try another one.') as Error & { code?: string }
+      error.code = '23505'
+      throw error
+    }
+    user.username = username
+    return publicProfile(user)
+  }
+
   spend(userId: string, input: SpendInput): SpendResult {
     const user = this.users.get(userId)
     if (!user) throw new Error('User not found')

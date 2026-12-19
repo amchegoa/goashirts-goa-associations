@@ -119,8 +119,8 @@ export async function migrate(pool: pg.Pool): Promise<void> {
   `)
 
   await pool.query(`
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_id TEXT NOT NULL DEFAULT 'patrao';
-    ALTER TABLE users ALTER COLUMN avatar_id SET DEFAULT 'patrao';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_id TEXT NOT NULL DEFAULT 'crab';
+    ALTER TABLE users ALTER COLUMN avatar_id SET DEFAULT 'crab';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INTEGER NOT NULL DEFAULT 30;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freezes INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_user_id UUID REFERENCES users(id);
@@ -153,19 +153,30 @@ export async function migrate(pool: pg.Pool): Promise<void> {
   await pool.query(`
     UPDATE users SET avatar_id = CASE LOWER(avatar_id)
       WHEN 'palm' THEN 'patrao'
-      WHEN 'waves' THEN 'surfer'
-      WHEN 'shell' THEN 'frangipani'
-      WHEN 'guitar' THEN 'musician'
-      WHEN 'azulejo' THEN 'artist'
-      WHEN 'chilli' THEN 'chef'
-      WHEN 'sun' THEN 'skater'
-      WHEN 'arch' THEN 'avo'
-      WHEN 'coconut' THEN 'parrot'
-      WHEN 'boat' THEN 'traveller'
+      WHEN 'waves' THEN 'shades'
+      WHEN 'shell' THEN 'starfish'
+      WHEN 'guitar' THEN 'beats'
+      WHEN 'scooter' THEN 'bot'
+      WHEN 'azulejo' THEN 'cat'
+      WHEN 'chilli' THEN 'coco'
+      WHEN 'arch' THEN 'turtle'
+      WHEN 'coconut' THEN 'coco'
+      WHEN 'boat' THEN 'fish'
       WHEN 'lighthouse' THEN 'crab'
+      WHEN 'surfer' THEN 'shades'
+      WHEN 'frangipani' THEN 'starfish'
+      WHEN 'musician' THEN 'beats'
+      WHEN 'artist' THEN 'cat'
+      WHEN 'chef' THEN 'coco'
+      WHEN 'skater' THEN 'sun'
+      WHEN 'avo' THEN 'turtle'
+      WHEN 'traveller' THEN 'fish'
       ELSE avatar_id
     END
-    WHERE LOWER(avatar_id) IN ('palm','waves','shell','guitar','azulejo','chilli','sun','arch','coconut','boat','lighthouse');
+    WHERE LOWER(avatar_id) IN (
+      'palm','waves','shell','guitar','scooter','azulejo','chilli','arch','coconut','boat','lighthouse',
+      'surfer','frangipani','musician','artist','chef','skater','avo','traveller'
+    );
   `)
 
   for (const card of CARD_CATALOG) {
@@ -212,7 +223,7 @@ function mapUser(row: Record<string, unknown>): UserRecord {
     hintsBalance: Number(row.hints_balance),
     lastDailyDate: row.last_daily_date ? String(row.last_daily_date) : null,
     createdAt: new Date(String(row.created_at)).toISOString(),
-    avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'patrao'),
+    avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
     coins: Number(row.coins ?? 30),
     streakFreezes: Number(row.streak_freezes ?? 0),
     referredByUserId: row.referred_by_user_id ? String(row.referred_by_user_id) : null,
@@ -280,6 +291,11 @@ export class PgStore {
     } finally {
       client.release()
     }
+  }
+
+  async updateUsername(userId: string, username: string) {
+    const result = await this.pool.query('UPDATE users SET username = $2 WHERE id = $1 RETURNING *', [userId, username])
+    return publicProfile(mapUser(result.rows[0]))
   }
 
   async updateAvatar(userId: string, avatarId: string) {
@@ -589,7 +605,7 @@ export class PgStore {
       streak: Number(row.streak_current),
       holoCount: Number(row.holo_count),
       goldCount: Number(row.gold_count),
-      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'patrao'),
+      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
       userId: String(row.id),
     }))
     const ranked: LeaderboardRow[] = rows.slice(0, 50).map(({ userId: _userId, ...row }) => row)

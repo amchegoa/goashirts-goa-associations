@@ -1,35 +1,44 @@
 export const AVATAR_IDS = [
-  'patrao',
-  'surfer',
-  'frangipani',
-  'musician',
-  'scooter',
-  'artist',
-  'chef',
-  'skater',
-  'avo',
-  'parrot',
-  'traveller',
   'crab',
+  'patrao',
+  'shades',
+  'parrot',
+  'turtle',
+  'sun',
+  'fish',
+  'beats',
+  'bot',
+  'cat',
+  'starfish',
+  'coco',
 ] as const
 
 export type AvatarId = (typeof AVATAR_IDS)[number]
 
-export const DEFAULT_AVATAR_ID: AvatarId = 'patrao'
+export const DEFAULT_AVATAR_ID: AvatarId = 'crab'
+
+export const AVATAR_CACHE_VERSION = '2'
 
 export const LEGACY_AVATAR_MAP: Record<string, AvatarId> = {
   palm: 'patrao',
-  waves: 'surfer',
-  shell: 'frangipani',
-  guitar: 'musician',
-  scooter: 'scooter',
-  azulejo: 'artist',
-  chilli: 'chef',
-  sun: 'skater',
-  arch: 'avo',
-  coconut: 'parrot',
-  boat: 'traveller',
+  waves: 'shades',
+  shell: 'starfish',
+  guitar: 'beats',
+  scooter: 'bot',
+  azulejo: 'cat',
+  chilli: 'coco',
+  arch: 'turtle',
+  coconut: 'coco',
+  boat: 'fish',
   lighthouse: 'crab',
+  surfer: 'shades',
+  frangipani: 'starfish',
+  musician: 'beats',
+  artist: 'cat',
+  chef: 'coco',
+  skater: 'sun',
+  avo: 'turtle',
+  traveller: 'fish',
 }
 
 export interface AvatarDef {
@@ -39,18 +48,18 @@ export interface AvatarDef {
 }
 
 const LABELS: Record<AvatarId, string> = {
-  patrao: 'Patrao',
-  surfer: 'Surfer',
-  frangipani: 'Frangipani',
-  musician: 'Musician',
-  scooter: 'Scooter',
-  artist: 'Artist',
-  chef: 'Chef',
-  skater: 'Skater',
-  avo: 'Avo',
-  parrot: 'Parrot',
-  traveller: 'Traveller',
   crab: 'Crab',
+  patrao: 'Patrao',
+  shades: 'Shades',
+  parrot: 'Parrot',
+  turtle: 'Turtle',
+  sun: 'Sun',
+  fish: 'Fish',
+  beats: 'Beats',
+  bot: 'Bot',
+  cat: 'Cat',
+  starfish: 'Starfish',
+  coco: 'Coco',
 }
 
 export const AVATARS: AvatarDef[] = AVATAR_IDS.map((id) => ({
@@ -80,5 +89,5 @@ export function getAvatar(id: string | null | undefined): AvatarDef {
 }
 
 export function avatarSrc(id: string | null | undefined): string {
-  return `/avatars/${resolveAvatarId(id)}.png`
+  return `/avatars/${resolveAvatarId(id)}.png?v=${AVATAR_CACHE_VERSION}`
 }

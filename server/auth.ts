@@ -47,6 +47,33 @@ export function isValidUsername(username: string): boolean {
   return /^[a-z0-9_]{3,20}$/.test(username)
 }
 
+export const RESERVED_USERNAMES = [
+  'crab',
+  'patrao',
+  'shades',
+  'parrot',
+  'turtle',
+  'sun',
+  'fish',
+  'beats',
+  'bot',
+  'cat',
+  'starfish',
+  'coco',
+] as const
+
+export const RESERVED_USERNAME_OWNER_EMAIL = 'goashirts@gmail.com'
+export const USERNAME_RESERVED = 'That username is reserved — please pick another!'
+
+export function isReservedUsername(username: string): boolean {
+  return (RESERVED_USERNAMES as readonly string[]).includes(normalizeUsername(username))
+}
+
+export function canClaimUsername(username: string, email: string): boolean {
+  if (!isReservedUsername(username)) return true
+  return normalizeEmail(email) === RESERVED_USERNAME_OWNER_EMAIL
+}
+
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }

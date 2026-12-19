@@ -136,7 +136,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
   const [authError, setAuthError] = useState('')
   const [authForm, setAuthForm] = useState({ email: '', username: '', password: '', displayName: '' })
-  const [authAvatar, setAuthAvatar] = useState<AvatarId>('patrao')
+  const [authAvatar, setAuthAvatar] = useState<AvatarId>('crab')
   const [lifeOfferOpen, setLifeOfferOpen] = useState(false)
   const [heldLoss, setHeldLoss] = useState<GameState | null>(null)
   const [hintShopOpen, setHintShopOpen] = useState(false)
@@ -835,7 +835,7 @@ export default function App() {
             <h2>goashirts Games</h2>
             <div className="hub-player">
               <div className="hub-player-head">
-                <GoaAvatar avatarId={profile?.avatarId ?? 'patrao'} size={48} />
+                <GoaAvatar avatarId={profile?.avatarId ?? 'crab'} size={48} />
                 <div>
                   <strong>{playerName}</strong>
                   {profile && (
