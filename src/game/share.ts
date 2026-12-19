@@ -17,8 +17,8 @@ export function buildShareText(options: {
 }): string {
   const heading =
     options.mode === 'daily'
-      ? `goashirts · Goa Links #${options.puzzleNumber}`
-      : `goashirts · Goa Links Level ${options.puzzleNumber}`
+      ? `goashirts · Goa Grid #${options.puzzleNumber}`
+      : `goashirts · Goa Grid Level ${options.puzzleNumber}`
 
   const grid = formatGuessGrid(options.guesses)
   const extras = [

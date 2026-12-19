@@ -373,7 +373,7 @@ export default function App() {
         rarity: game.mistakes === 0 && game.status === 'won' ? 'Perfect board' : 'Solved',
         dusk: mode === 'daily',
       })
-      const file = new File([blob], 'goashirts-goa-links.png', { type: 'image/png' })
+      const file = new File([blob], 'goashirts-goa-grid.png', { type: 'image/png' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: shareText })
         return
@@ -463,7 +463,7 @@ export default function App() {
           <>
             <section className="meta">
               <div className="meta-copy">
-                <div className="meta-kicker">{mode === 'daily' ? `Goa Links · Daily #${dailyPuzzle.id}` : `Goa Links · Level ${levelId}`}</div>
+                <div className="meta-kicker">{mode === 'daily' ? `Goa Grid · Daily #${dailyPuzzle.id}` : `Goa Grid · Level ${levelId}`}</div>
                 <div className="meta-title-row">
                   <div className="meta-title">{puzzle.name}</div>
                   <GradePill grade={puzzle.difficulty_grade} />
@@ -631,7 +631,7 @@ export default function App() {
 
             <article className="game-card live">
               <div className="game-card-kicker">Play Now</div>
-              <h3>Goa Links</h3>
+              <h3>Goa Grid</h3>
               <p>{dailyPuzzle.name}</p>
               <div className="game-card-meta">
                 <GradePill grade={dailyPuzzle.difficulty_grade} />
@@ -692,7 +692,7 @@ export default function App() {
               </button>
             </div>
             <div className="rules-body">
-              <p className="rules-lead">Goa Links from goashirts</p>
+              <p className="rules-lead">Goa Grid from goashirts</p>
               <section>
                 <h3>Goal</h3>
                 <ul>
