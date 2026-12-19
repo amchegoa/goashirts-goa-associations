@@ -265,6 +265,30 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(blocked.body.error).toBe('That username is reserved — please pick another!')
   })
 
+  it('frees other Goan words so players can claim them, while flagship names stay reserved', async () => {
+    const { app } = appWithStore()
+    const freed = ['nuste', 'moga', 'piso', 'modak', 'mankurad', 'goan', 'goemkar', 'goa']
+    for (const username of freed) {
+      const claimed = await request(app).post('/api/auth/register').send({
+        email: `${username}player@example.com`,
+        username,
+        password: 'susegad',
+      })
+      expect(claimed.status).toBe(200)
+      expect(claimed.body.profile.username).toBe(username)
+    }
+
+    for (const username of ['xacuti', 'bebdo', 'bhatkar', 'makad', 'goagrid']) {
+      const denied = await request(app).post('/api/auth/register').send({
+        email: `${username}fan2@example.com`,
+        username,
+        password: 'susegad',
+      })
+      expect(denied.status).toBe(409)
+      expect(denied.body.error).toBe('That username is reserved — please pick another!')
+    }
+  })
+
   it('awards referral coins once on the first puzzle completion', async () => {
     const { app, store } = appWithStore()
     await request(app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.10').send({
