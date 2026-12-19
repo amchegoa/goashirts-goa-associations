@@ -6,8 +6,20 @@ import {
   loginAccount,
   logoutAccount,
   registerAccount,
+  spendCoins,
+  updateAvatar,
   type Profile,
 } from './api'
+import { GoaAvatar } from './components/GoaAvatar'
+import { AVATARS, type AvatarId } from './game/avatars'
+import {
+  EXTRA_HINT_COST,
+  EXTRA_LIFE_COST,
+  inviteUrl,
+  MAX_EXTRA_LIVES,
+  PENDING_REF_KEY,
+  STREAK_FREEZE_COST,
+} from './game/coins'
 import {
   playHint,
   playSelect,
@@ -124,6 +136,14 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
   const [authError, setAuthError] = useState('')
   const [authForm, setAuthForm] = useState({ email: '', username: '', password: '', displayName: '' })
+  const [authAvatar, setAuthAvatar] = useState<AvatarId>('palm')
+  const [lifeOfferOpen, setLifeOfferOpen] = useState(false)
+  const [heldLoss, setHeldLoss] = useState<GameState | null>(null)
+  const [hintShopOpen, setHintShopOpen] = useState(false)
+  const [shopError, setShopError] = useState('')
+  const [inviteCopied, setInviteCopied] = useState(false)
+  const [shareRank, setShareRank] = useState<number | null>(null)
+  const [bonusToast, setBonusToast] = useState('')
   const [rankScope, setRankScope] = useState<'daily' | 'alltime'>('daily')
   const [ranks, setRanks] = useState<Awaited<ReturnType<typeof fetchLeaderboard>> | null>(null)
   const [flying, setFlying] = useState<string[]>([])
@@ -157,6 +177,12 @@ export default function App() {
   }, [muted, stats, game, levels, mode, today, hintsBalance, totalScore, guestCards, guestSerial, guestLog])
 
   useEffect(() => {
+    try {
+      const ref = new URLSearchParams(window.location.search).get('ref')
+      if (ref) localStorage.setItem(PENDING_REF_KEY, ref.trim().replace(/^@/, '').toLowerCase())
+    } catch {
+      // Ignore private-mode storage failures.
+    }
     void fetchMe()
       .then((data) => {
         setProfile(data.profile)
@@ -164,6 +190,7 @@ export default function App() {
         if (data.profile) {
           setHintsBalance(data.profile.hintsBalance)
           setTotalScore(data.profile.totalScore)
+          setShareRank(data.profile.dailyRank)
         }
       })
       .catch(() => undefined)
@@ -173,7 +200,7 @@ export default function App() {
     if (tab !== 'ranks') return
     void fetchLeaderboard(rankScope)
       .then(setRanks)
-      .catch(() => setRanks({ scope: rankScope, rows: [], me: null }))
+      .catch(() => setRanks({ scope: rankScope, total: 0, rows: [], me: null }))
   }, [tab, rankScope, profile])
 
   useEffect(() => {
@@ -248,6 +275,11 @@ export default function App() {
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
+        setShareRank(mode === 'daily' ? result.dailyRank : result.allTimeRank)
+        if (result.referralBonusAwarded) {
+          setBonusToast(`+${result.referralBonusAwarded} Coins — invite bonus!`)
+          window.setTimeout(() => setBonusToast(''), 2200)
+        }
       } catch {
         // Keep local progress if the ledger is briefly unavailable.
       }
@@ -275,6 +307,9 @@ export default function App() {
   }
 
   const startDaily = () => {
+    setLifeOfferOpen(false)
+    setHeldLoss(null)
+    setHintShopOpen(false)
     setMode('daily')
     setTab('play')
     const saved = persistRef.current
@@ -289,6 +324,9 @@ export default function App() {
 
   const startLevel = (id: number) => {
     const nextPuzzle = getPuzzleById(id)
+    setLifeOfferOpen(false)
+    setHeldLoss(null)
+    setHintShopOpen(false)
     setMode('level')
     setLevelId(id)
     setTab('play')
@@ -324,13 +362,73 @@ export default function App() {
     } else if (next.toast === 'Already guessed') {
       playWrong(muted)
     }
+    if (next.status === 'lost' && (game.extraLivesUsed ?? 0) < MAX_EXTRA_LIVES) {
+      setHeldLoss(next)
+      setGame({
+        ...game,
+        mistakes: next.mistakes,
+        guessed: next.guessed,
+        guesses: next.guesses,
+        selected: [],
+        shake: true,
+        toast: next.toast,
+        status: 'playing',
+      })
+      setLifeOfferOpen(true)
+      setShopError('')
+      return
+    }
     setGame(next)
     void finishIfNeeded(next)
   }
 
+  const endHeldPuzzle = () => {
+    if (!heldLoss) return
+    setLifeOfferOpen(false)
+    setGame(heldLoss)
+    void finishIfNeeded(heldLoss)
+    setHeldLoss(null)
+  }
+
+  const buyExtraLife = async () => {
+    setShopError('')
+    if (!profile) {
+      setAuthMode('register')
+      setAuthOpen(true)
+      return
+    }
+    try {
+      const result = await spendCoins({
+        item: 'extra_life',
+        puzzleId: puzzle.id,
+        mode: mode === 'daily' ? 'daily' : 'archive',
+        istDate: today,
+      })
+      setProfile(result.profile)
+      setHintsBalance(result.hintsBalance)
+      setLifeOfferOpen(false)
+      setHeldLoss(null)
+      setGame((current) => ({
+        ...current,
+        mistakes: Math.max(0, current.mistakes - 1),
+        extraLivesUsed: (current.extraLivesUsed ?? 0) + 1,
+        status: 'playing',
+        shake: false,
+        toast: 'Extra life!',
+      }))
+    } catch (error) {
+      setShopError(error instanceof Error ? error.message : 'Could not use coins')
+    }
+  }
+
   const onHint = () => {
     onFirstPointer()
-    if (hintsBalance <= 0 || game.status !== 'playing') return
+    if (game.status !== 'playing' || lifeOfferOpen) return
+    if (hintsBalance <= 0) {
+      setHintShopOpen(true)
+      setShopError('')
+      return
+    }
     setGame((current) => {
       const next = applyHint(puzzle, current)
       if (next.hintsUsed > current.hintsUsed) {
@@ -339,6 +437,73 @@ export default function App() {
       }
       return next
     })
+  }
+
+  const buyExtraHint = async () => {
+    setShopError('')
+    if (!profile) {
+      setAuthMode('register')
+      setAuthOpen(true)
+      return
+    }
+    try {
+      const result = await spendCoins({ item: 'extra_hint' })
+      setProfile(result.profile)
+      setHintsBalance(result.hintsBalance)
+      setHintShopOpen(false)
+    } catch (error) {
+      setShopError(error instanceof Error ? error.message : 'Could not buy a hint')
+    }
+  }
+
+  const shareInvite = async () => {
+    if (!profile) {
+      setAuthMode('register')
+      setAuthOpen(true)
+      return
+    }
+    const url = inviteUrl(profile.username)
+    try {
+      if (navigator.share) {
+        await navigator.share({ text: `Play Goa Grid with me 👉 ${url}`, url })
+        return
+      }
+    } catch {
+      // Fall through to clipboard.
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setInviteCopied(true)
+      window.setTimeout(() => setInviteCopied(false), 1400)
+    } catch {
+      setInviteCopied(false)
+    }
+  }
+
+  const buyStreakFreeze = async () => {
+    setShopError('')
+    if (!profile) {
+      setAuthMode('register')
+      setAuthOpen(true)
+      return
+    }
+    try {
+      const result = await spendCoins({ item: 'streak_freeze' })
+      setProfile(result.profile)
+    } catch (error) {
+      setShopError(error instanceof Error ? error.message : 'Could not buy a streak freeze')
+    }
+  }
+
+  const pickAvatar = async (avatarId: AvatarId) => {
+    setAuthAvatar(avatarId)
+    if (!profile) return
+    try {
+      const result = await updateAvatar(avatarId)
+      setProfile(result.profile)
+    } catch (error) {
+      setShopError(error instanceof Error ? error.message : 'Could not update avatar')
+    }
   }
 
   const onShuffle = () => {
@@ -353,6 +518,8 @@ export default function App() {
 
   const displayStats = mode === 'daily' && game.status !== 'playing' ? recordDailyResult(stats, today, game.status === 'won') : stats
 
+  const shareRankValue = profile ? (mode === 'daily' ? (shareRank ?? profile.dailyRank) : (shareRank ?? profile.allTimeRank)) : null
+
   const shareText = buildShareText({
     puzzleNumber,
     theme: puzzle.name,
@@ -361,6 +528,8 @@ export default function App() {
     won: game.status === 'won',
     mistakes: game.mistakes,
     score: lastScore,
+    username: profile?.username,
+    rank: shareRankValue,
   })
 
   const shareResult = async () => {
@@ -375,6 +544,9 @@ export default function App() {
         streak: displayStats.streak,
         mistakes: game.mistakes,
         won: game.status === 'won',
+        username: profile?.username,
+        avatarId: profile?.avatarId,
+        rank: shareRankValue,
       })
       const file = new File([blob], 'goashirts-goa-grid.png', { type: 'image/png' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
@@ -405,21 +577,40 @@ export default function App() {
     setAuthError('')
     try {
       if (authMode === 'register') {
+        let pendingRef: string | null = null
+        try {
+          pendingRef = localStorage.getItem(PENDING_REF_KEY)
+        } catch {
+          pendingRef = null
+        }
         const result = await registerAccount({
           email: authForm.email,
           username: authForm.username,
           password: authForm.password,
           displayName: authForm.displayName || authForm.username,
           guestProgress: guestLog,
+          avatarId: authAvatar,
+          ref: pendingRef,
         })
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
+        setShareRank(mode === 'daily' ? result.profile.dailyRank : result.profile.allTimeRank)
+        try {
+          localStorage.removeItem(PENDING_REF_KEY)
+        } catch {
+          // Ignore storage failures.
+        }
+        if (result.referralBonusAwarded) {
+          setBonusToast(`+${result.referralBonusAwarded} Coins — invite bonus!`)
+          window.setTimeout(() => setBonusToast(''), 2200)
+        }
       } else {
         const result = await loginAccount({ email: authForm.email, password: authForm.password })
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
+        setShareRank(mode === 'daily' ? result.profile.dailyRank : result.profile.allTimeRank)
       }
       setAuthOpen(false)
     } catch (error) {
@@ -449,14 +640,27 @@ export default function App() {
               <img src="/goashirts-logo.png" alt="goashirts" />
             </a>
             <div className="header-actions">
+              {profile && (
+                <span className="coins-pill" aria-label={`${profile.coins} coins`}>
+                  <span className="coin-dot" />
+                  {profile.coins}
+                </span>
+              )}
               <button className="rules-btn" type="button" onClick={() => setRulesOpen(true)}>
                 Rules
               </button>
               <button className="icon-btn" type="button" aria-label={muted ? 'Unmute sounds' : 'Mute sounds'} onClick={() => setMuted((value) => !value)}>
                 {muted ? '🔇' : '🔊'}
               </button>
-              <button className="account-btn" type="button" onClick={() => (profile ? void logoutAccount().then(() => setProfile(null)) : setAuthOpen(true))}>
-                {profile ? `@${profile.username}` : 'Sign in'}
+              <button className="account-btn" type="button" onClick={() => (profile ? void logoutAccount().then(() => { setProfile(null); setShareRank(null) }) : setAuthOpen(true))}>
+                {profile ? (
+                  <>
+                    <GoaAvatar avatarId={profile.avatarId} size={22} />
+                    @{profile.username}
+                  </>
+                ) : (
+                  'Sign in'
+                )}
               </button>
             </div>
           </div>
@@ -530,10 +734,10 @@ export default function App() {
               <button className="action-btn" type="button" onClick={() => setGame((current) => deselectAll(current))}>
                 Deselect
               </button>
-              <button className="action-btn" type="button" onClick={onHint} disabled={game.status !== 'playing' || hintsBalance <= 0}>
+              <button className="action-btn" type="button" onClick={onHint} disabled={game.status !== 'playing' || lifeOfferOpen}>
                 Hint · {hintsBalance}
               </button>
-              <button className="action-btn submit" type="button" onClick={onSubmit} disabled={game.selected.length !== 4 || game.status !== 'playing'}>
+              <button className="action-btn submit" type="button" onClick={onSubmit} disabled={game.selected.length !== 4 || game.status !== 'playing' || lifeOfferOpen}>
                 Submit
               </button>
             </div>
@@ -608,6 +812,7 @@ export default function App() {
               {(ranks?.rows ?? []).map((row) => (
                 <div className="rank-row" key={row.username}>
                   <b>#{row.rank}</b>
+                  <GoaAvatar avatarId={row.avatarId} size={36} />
                   <div>
                     <strong>@{row.username}</strong>
                     <span>
@@ -624,11 +829,45 @@ export default function App() {
           <section className="panel games-hub">
             <h2>goashirts Games</h2>
             <div className="hub-player">
-              <strong>{playerName}</strong>
+              <div className="hub-player-head">
+                <GoaAvatar avatarId={profile?.avatarId ?? 'palm'} size={48} />
+                <div>
+                  <strong>{playerName}</strong>
+                  {profile && (
+                    <span className="coins-pill">
+                      <span className="coin-dot" />
+                      {profile.coins} Coins
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="avatar-picker" role="listbox" aria-label="Goan avatars">
+                {AVATARS.map((avatar) => (
+                  <button
+                    key={avatar.id}
+                    type="button"
+                    className={`avatar-choice${(profile?.avatarId ?? authAvatar) === avatar.id ? ' active' : ''}`}
+                    aria-label={avatar.label}
+                    onClick={() => void pickAvatar(avatar.id)}
+                  >
+                    <GoaAvatar avatarId={avatar.id} size={36} title={avatar.label} />
+                  </button>
+                ))}
+              </div>
               <div className="stats-row">
                 <div className="stat"><b>{totalScore}</b><span>Total Score</span></div>
                 <div className="stat"><b>{stats.streak}</b><span>Daily Streak</span></div>
                 <div className="stat"><b>{solvedCount}</b><span>Solved</span></div>
+              </div>
+              <div className="hub-actions">
+                <button className="primary-btn" type="button" onClick={() => void shareInvite()}>
+                  Invite (+50 Coins)
+                </button>
+                <button className="ghost-btn" type="button" onClick={() => void buyStreakFreeze()}>
+                  Buy Streak Freeze · {STREAK_FREEZE_COST} Coins
+                </button>
+                {profile && <p className="freeze-count">Streak Freezes: {profile.streakFreezes}</p>}
+                {shopError && tab === 'games' && <p className="auth-error">{shopError}</p>}
               </div>
             </div>
 
@@ -683,6 +922,8 @@ export default function App() {
 
         {game.toast && game.toast !== 'One away!' && <div className="toast">{game.toast}</div>}
         {copied && <div className="toast">Copied!</div>}
+        {inviteCopied && <div className="toast">Invite link copied!</div>}
+        {bonusToast && <div className="toast">{bonusToast}</div>}
       </main>
 
       {rulesOpen && (
@@ -726,6 +967,13 @@ export default function App() {
                 </ul>
               </section>
               <section>
+                <h3>Coins & Invites</h3>
+                <ul>
+                  <li>Sign up for +30 free Coins. Invite a friend with your link and you both get +50 after their first puzzle.</li>
+                  <li>Extra Life costs 25 Coins, Extra Hint costs 15, and a Streak Freeze costs 40.</li>
+                </ul>
+              </section>
+              <section>
                 <h3>Levels & Ranks</h3>
                 <ul>
                   <li>Play one Daily puzzle each IST day. It cycles through all 360 boards.</li>
@@ -753,6 +1001,21 @@ export default function App() {
                 <input placeholder="@username" value={authForm.username} onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })} />
               )}
               <input placeholder="Password" type="password" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} />
+              {authMode === 'register' && (
+                <div className="avatar-picker" role="listbox" aria-label="Choose a Goan avatar">
+                  {AVATARS.map((avatar) => (
+                    <button
+                      key={avatar.id}
+                      type="button"
+                      className={`avatar-choice${authAvatar === avatar.id ? ' active' : ''}`}
+                      aria-label={avatar.label}
+                      onClick={() => setAuthAvatar(avatar.id)}
+                    >
+                      <GoaAvatar avatarId={avatar.id} size={36} title={avatar.label} />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {authError && <p className="auth-error">{authError}</p>}
             <div className="modal-actions">
@@ -772,7 +1035,61 @@ export default function App() {
         </div>
       )}
 
-      {showResults && game.status !== 'playing' && (
+      {lifeOfferOpen && (
+        <div className="overlay">
+          <div className="modal">
+            <h2>Out of Mistakes — Save Your Board?</h2>
+            <p>You can keep this board alive with an Extra Life, or end the puzzle now.</p>
+            {shopError && <p className="auth-error">{shopError}</p>}
+            <div className="modal-actions">
+              {profile && profile.coins >= EXTRA_LIFE_COST && (game.extraLivesUsed ?? 0) < MAX_EXTRA_LIVES && (
+                <button className="primary-btn" type="button" onClick={() => void buyExtraLife()}>
+                  Use {EXTRA_LIFE_COST} Coins (+1 Life)
+                </button>
+              )}
+              {profile && profile.coins < EXTRA_LIFE_COST && (
+                <button className="primary-btn" type="button" onClick={() => void shareInvite()}>
+                  Share Invite Link (+50 Coins)
+                </button>
+              )}
+              {!profile && (
+                <button className="primary-btn" type="button" onClick={() => { setAuthMode('register'); setAuthOpen(true) }}>
+                  Sign in (+30 Free Coins)
+                </button>
+              )}
+              <button className="ghost-btn" type="button" onClick={endHeldPuzzle}>
+                End Puzzle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {hintShopOpen && (
+        <div className="overlay" onClick={() => setHintShopOpen(false)}>
+          <div className="modal" onClick={(event) => event.stopPropagation()}>
+            <h2>Need another hint?</h2>
+            <p>Free hints are used up. Buy +1 Hint to keep going.</p>
+            {shopError && <p className="auth-error">{shopError}</p>}
+            <div className="modal-actions">
+              {profile ? (
+                <button className="primary-btn" type="button" onClick={() => void buyExtraHint()}>
+                  Buy +1 Hint ({EXTRA_HINT_COST} Coins)
+                </button>
+              ) : (
+                <button className="primary-btn" type="button" onClick={() => { setAuthMode('register'); setAuthOpen(true) }}>
+                  Sign in (+30 Free Coins)
+                </button>
+              )}
+              <button className="ghost-btn" type="button" onClick={() => setHintShopOpen(false)}>
+                Not now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showResults && game.status !== 'playing' && !lifeOfferOpen && (
         <div className="overlay">
           <div className="modal">
             <h2>{resultTitle(game.mistakes, game.status === 'won')}</h2>

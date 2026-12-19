@@ -1,32 +1,33 @@
 import { randomUUID } from 'node:crypto'
 import { CARD_CATALOG } from '../src/game/cards.ts'
+import {
+  COIN_COSTS,
+  DAILY_WIN_COINS,
+  MAX_EXTRA_LIVES,
+  PERFECT_DAILY_COINS,
+  puzzleSpendKey,
+  REFERRAL_COINS,
+  SIGNUP_COINS,
+  STREAK_MILESTONE_COINS,
+} from '../src/game/coins.ts'
 import { STARTING_HINTS } from '../src/game/types.ts'
-import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreak, puzzleCardFor, starsFor } from './logic.ts'
+import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
+import { avatarOrPalm, publicProfile } from './profile.ts'
 import type {
+  CoinTransaction,
   CompleteInput,
+  CompleteResult,
   CompletionRecord,
+  CreateUserInput,
   LeaderboardRow,
   MintedCardView,
-  PublicProfile,
+  SpendInput,
+  SpendResult,
   TransferRecord,
   UserCardRecord,
   UserRecord,
 } from './types.ts'
 import { findCardByCode, formatSerial, getCardByCode } from '../src/game/cards.ts'
-
-function publicProfile(user: UserRecord): PublicProfile {
-  return {
-    id: user.id,
-    email: user.email,
-    username: user.username,
-    displayName: user.displayName,
-    streakCurrent: user.streakCurrent,
-    streakBest: user.streakBest,
-    totalScore: user.totalScore,
-    hintsBalance: user.hintsBalance,
-    lastDailyDate: user.lastDailyDate,
-  }
-}
 
 function cardView(card: UserCardRecord): MintedCardView {
   const def = getCardByCode(card.cardCode)
@@ -48,6 +49,7 @@ export class MemoryStore {
   completions: CompletionRecord[] = []
   cards: UserCardRecord[] = []
   transfers: TransferRecord[] = []
+  coinTransactions: CoinTransaction[] = []
   serial = 1
 
   catalog() {
@@ -59,19 +61,15 @@ export class MemoryStore {
   }
 
   findUserByUsername(username: string) {
-    return [...this.users.values()].find((user) => user.username === username) ?? null
+    const needle = username.trim().toLowerCase()
+    return [...this.users.values()].find((user) => user.username.toLowerCase() === needle) ?? null
   }
 
   getUser(id: string) {
     return this.users.get(id) ?? null
   }
 
-  createUser(input: {
-    email: string
-    username: string
-    displayName: string
-    passwordHash: string
-  }): UserRecord {
+  createUser(input: CreateUserInput): UserRecord {
     const user: UserRecord = {
       id: randomUUID(),
       email: input.email,
@@ -85,9 +83,77 @@ export class MemoryStore {
       hintsBalance: STARTING_HINTS,
       lastDailyDate: null,
       createdAt: new Date().toISOString(),
+      avatarId: avatarOrPalm(input.avatarId),
+      coins: SIGNUP_COINS,
+      streakFreezes: 0,
+      referredByUserId: input.referredByUserId ?? null,
+      referralRewarded: false,
     }
     this.users.set(user.id, user)
+    this.recordCoins(user, SIGNUP_COINS, 'signup', {})
     return user
+  }
+
+  updateAvatar(userId: string, avatarId: string) {
+    const user = this.users.get(userId)
+    if (!user) throw new Error('User not found')
+    user.avatarId = avatarOrPalm(avatarId)
+    return publicProfile(user)
+  }
+
+  spend(userId: string, input: SpendInput): SpendResult {
+    const user = this.users.get(userId)
+    if (!user) throw new Error('User not found')
+    const cost = COIN_COSTS[input.item]
+    if (user.coins < cost) {
+      const error = new Error('Not enough coins') as Error & { status: number }
+      error.status = 400
+      throw error
+    }
+
+    if (input.item === 'extra_life') {
+      const key = puzzleSpendKey({
+        mode: input.mode === 'daily' ? 'daily' : 'archive',
+        puzzleId: Number(input.puzzleId),
+        istDate: String(input.istDate ?? ''),
+      })
+      const used = this.coinTransactions.filter(
+        (row) => row.userId === userId && row.reason === 'extra_life' && row.meta.puzzleKey === key,
+      ).length
+      if (used >= MAX_EXTRA_LIVES) {
+        const error = new Error('Extra lives already used on this board') as Error & { status: number }
+        error.status = 400
+        throw error
+      }
+      user.coins -= cost
+      this.recordCoins(user, -cost, 'extra_life', { puzzleKey: key })
+    } else if (input.item === 'extra_hint') {
+      user.coins -= cost
+      user.hintsBalance += 1
+      this.recordCoins(user, -cost, 'extra_hint', {})
+    } else {
+      user.coins -= cost
+      user.streakFreezes += 1
+      this.recordCoins(user, -cost, 'streak_freeze', {})
+    }
+
+    return {
+      profile: publicProfile(user),
+      coins: user.coins,
+      streakFreezes: user.streakFreezes,
+      hintsBalance: user.hintsBalance,
+    }
+  }
+
+  private recordCoins(user: UserRecord, delta: number, reason: string, meta: Record<string, unknown>) {
+    this.coinTransactions.push({
+      id: randomUUID(),
+      userId: user.id,
+      delta,
+      reason,
+      meta,
+      createdAt: new Date().toISOString(),
+    })
   }
 
   private mint(user: UserRecord, cardCode: string, rarity: UserCardRecord['rarity'], sourcePuzzleId: number | null) {
@@ -119,7 +185,7 @@ export class MemoryStore {
     return card
   }
 
-  complete(userId: string, input: CompleteInput) {
+  complete(userId: string, input: CompleteInput): CompleteResult {
     const user = this.users.get(userId)
     if (!user) throw new Error('User not found')
 
@@ -131,23 +197,33 @@ export class MemoryStore {
         (input.mode === 'archive' || row.istDate === input.istDate),
     )
     if (already) {
-      return { profile: publicProfile(user), minted: [] as MintedCardView[], duplicate: true }
+      const ranks = this.playerRanks(userId, input.istDate)
+      return {
+        profile: { ...publicProfile(user), ...ranks },
+        minted: [] as MintedCardView[],
+        duplicate: true,
+        referralBonusAwarded: 0,
+        coinsAwarded: 0,
+        ...ranks,
+      }
     }
 
-    const streak = nextStreak({
+    const priorCompletions = this.completions.filter((row) => row.userId === userId).length
+    const streakInfo = nextStreakDetailed({
       lastDailyDate: user.lastDailyDate,
       streakCurrent: user.streakCurrent,
       istDate: input.istDate,
       won: input.won,
       mode: input.mode,
+      streakFreezes: user.streakFreezes,
     })
+    const streak = streakInfo.streak
     const score = completionScore({
       mistakes: input.mistakes,
       hintsUsed: input.hintsUsed,
       streak,
       won: input.won,
     })
-    const stars = starsFor(input.won, input.mistakes)
     this.completions.push({
       id: randomUUID(),
       userId,
@@ -156,7 +232,7 @@ export class MemoryStore {
       istDate: input.istDate,
       score,
       mistakes: input.mistakes,
-      stars,
+      stars: starsFor(input.won, input.mistakes),
       completedAt: new Date().toISOString(),
     })
 
@@ -167,6 +243,37 @@ export class MemoryStore {
       user.streakCurrent = streak
       user.streakBest = Math.max(user.streakBest, streak)
       user.lastDailyDate = input.istDate
+      if (streakInfo.freezeUsed) user.streakFreezes = Math.max(0, user.streakFreezes - 1)
+    }
+
+    let coinsAwarded = 0
+    if (input.mode === 'daily' && input.won) {
+      const winCoins = input.mistakes === 0 ? PERFECT_DAILY_COINS : DAILY_WIN_COINS
+      user.coins += winCoins
+      coinsAwarded += winCoins
+      this.recordCoins(user, winCoins, input.mistakes === 0 ? 'daily_perfect' : 'daily_win', {
+        puzzleId: input.puzzleId,
+        istDate: input.istDate,
+      })
+      if (streak > 0 && streak % 7 === 0) {
+        user.coins += STREAK_MILESTONE_COINS
+        coinsAwarded += STREAK_MILESTONE_COINS
+        this.recordCoins(user, STREAK_MILESTONE_COINS, 'streak_milestone', { streak })
+      }
+    }
+
+    let referralBonusAwarded = 0
+    if (priorCompletions === 0 && user.referredByUserId && !user.referralRewarded) {
+      const referrer = this.users.get(user.referredByUserId)
+      if (referrer && referrer.id !== user.id) {
+        user.referralRewarded = true
+        user.coins += REFERRAL_COINS
+        referrer.coins += REFERRAL_COINS
+        referralBonusAwarded = REFERRAL_COINS
+        coinsAwarded += REFERRAL_COINS
+        this.recordCoins(user, REFERRAL_COINS, 'referral_bonus', { referrerId: referrer.id })
+        this.recordCoins(referrer, REFERRAL_COINS, 'referral_bonus', { referredUserId: user.id })
+      }
     }
 
     const minted: MintedCardView[] = []
@@ -183,7 +290,26 @@ export class MemoryStore {
       if (gold) minted.push(cardView(gold))
     }
 
-    return { profile: publicProfile(user), minted, duplicate: false }
+    const ranks = this.playerRanks(userId, input.istDate)
+    return {
+      profile: { ...publicProfile(user), ...ranks },
+      minted,
+      duplicate: false,
+      referralBonusAwarded,
+      coinsAwarded,
+      ...ranks,
+    }
+  }
+
+  playerRanks(userId: string, istDate: string) {
+    const daily = this.leaderboard('daily', istDate, userId)
+    const alltime = this.leaderboard('alltime', istDate, userId)
+    return {
+      dailyRank: daily.me?.rank ?? null,
+      dailyTotal: daily.total,
+      allTimeRank: alltime.me?.rank ?? null,
+      allTimeTotal: alltime.total,
+    }
   }
 
   cardsFor(userId: string) {
@@ -207,6 +333,7 @@ export class MemoryStore {
         streak: user.streakCurrent,
         holoCount: owned.filter((card) => card.rarity === 'holo').length,
         goldCount: owned.filter((card) => card.rarity === 'gold').length,
+        avatarId: user.avatarId,
         userId: user.id,
       }
     })
@@ -219,11 +346,13 @@ export class MemoryStore {
       streak: row.streak,
       holoCount: row.holoCount,
       goldCount: row.goldCount,
+      avatarId: row.avatarId,
     }))
     const meIndex = currentUserId ? rows.findIndex((row) => row.userId === currentUserId) : -1
     return {
       scope,
       rows: ranked,
+      total: rows.length,
       me: meIndex >= 0 ? { rank: meIndex + 1, score: rows[meIndex].score } : null,
     }
   }

@@ -50,10 +50,14 @@ export function loadPersist(): PersistState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return defaultPersist()
     const parsed = JSON.parse(raw) as Partial<PersistState>
+    const dailyGame = parsed.dailyGame
+      ? { ...parsed.dailyGame, extraLivesUsed: parsed.dailyGame.extraLivesUsed ?? 0 }
+      : null
     return {
       ...defaultPersist(),
       ...parsed,
       dailyStats: { ...EMPTY_STATS, ...parsed.dailyStats },
+      dailyGame,
       levels: parsed.levels ?? {},
       guestCards: parsed.guestCards ?? [],
       guestLog: parsed.guestLog ?? [],

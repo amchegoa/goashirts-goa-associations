@@ -45,6 +45,7 @@ export function createGame(puzzle: Puzzle, seedKey = `puzzle-${puzzle.id}`): Gam
     guesses: [],
     shake: false,
     toast: null,
+    extraLivesUsed: 0,
   }
 }
 

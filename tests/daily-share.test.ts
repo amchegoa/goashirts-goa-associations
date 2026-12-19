@@ -68,7 +68,7 @@ describe('share text and results copy', () => {
         '🟩🟩🟩🟩',
         '🟧🟧🟧🟧',
         '🟦🟦🟦🟦',
-        'Score: 840 · Streak: 1',
+        'Score: 840 · Streak: 1 · Groups: 4/4',
         'Can you beat my board? Play today’s free Goa word puzzle 👉 https://play.goashirts.com',
       ].join('\n'),
     )
@@ -85,9 +85,25 @@ describe('share text and results copy', () => {
       score: 510,
     })
     expect(text).toContain('Goa Grid #2 (Goan Kitchen) — Solved! 🔥')
-    expect(text).toContain('Score: 510 · Streak: 3')
+    expect(text).toContain('Score: 510 · Streak: 3 · Groups: 4/4')
     expect(text).toContain('https://play.goashirts.com')
     expect(text).not.toContain('Goa Associations')
+  })
+
+  it('adds rank and a personal invite link for signed-in players', () => {
+    const text = buildShareText({
+      puzzleNumber: 2,
+      theme: 'Goan Kitchen',
+      guesses,
+      streak: 1,
+      won: true,
+      mistakes: 0,
+      score: 682,
+      username: 'robo',
+      rank: 1,
+    })
+    expect(text).toContain('Score: 682 · Rank #1 · Streak: 1 · Groups: 4/4')
+    expect(text).toContain('https://play.goashirts.com/?ref=robo')
   })
 
   it('formats a loss caption without calling it solved', () => {

@@ -85,5 +85,176 @@ describe('auth, completions, cards, and leaderboard', () => {
       password: 'susegad',
     })
     expect(again.status).toBe(409)
+    expect(again.body.error).toBe('That username is already taken — try another one.')
+  })
+
+  it('rejects a case-insensitive duplicate username', async () => {
+    const { app } = appWithStore()
+    await request(app).post('/api/auth/register').send({
+      email: 'one@example.com',
+      username: 'Patrao',
+      password: 'susegad',
+    })
+    const again = await request(app).post('/api/auth/register').send({
+      email: 'two@example.com',
+      username: 'patrao',
+      password: 'susegad',
+    })
+    expect(again.status).toBe(409)
+    expect(again.body.error).toBe('That username is already taken — try another one.')
+  })
+
+  it('updates the player avatar', async () => {
+    const { app } = appWithStore()
+    const agent = request.agent(app)
+    const registered = await agent.post('/api/auth/register').send({
+      email: 'avatar@example.com',
+      username: 'avatarfan',
+      password: 'susegad',
+      avatarId: 'scooter',
+    })
+    expect(registered.body.profile.avatarId).toBe('scooter')
+    expect(registered.body.profile.coins).toBe(30)
+
+    const updated = await agent.patch('/api/profile/avatar').send({ avatarId: 'lighthouse' })
+    expect(updated.status).toBe(200)
+    expect(updated.body.profile.avatarId).toBe('lighthouse')
+  })
+
+  it('awards referral coins once on the first puzzle completion', async () => {
+    const { app, store } = appWithStore()
+    await request(app).post('/api/auth/register').send({
+      email: 'host@example.com',
+      username: 'hostgoa',
+      password: 'susegad',
+    })
+    const guest = request.agent(app)
+    const registered = await guest.post('/api/auth/register').send({
+      email: 'friend@example.com',
+      username: 'friendgoa',
+      password: 'susegad',
+      ref: 'HostGoa',
+    })
+    expect(registered.status).toBe(200)
+
+    const first = await guest.post('/api/completions').send({
+      puzzleId: 3,
+      mode: 'archive',
+      istDate: '2026-12-19',
+      mistakes: 1,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(first.status).toBe(200)
+    expect(first.body.referralBonusAwarded).toBe(50)
+    expect(first.body.profile.coins).toBe(80)
+    expect(store.findUserByUsername('hostgoa')?.coins).toBe(80)
+
+    const again = await guest.post('/api/completions').send({
+      puzzleId: 3,
+      mode: 'archive',
+      istDate: '2026-12-19',
+      mistakes: 1,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(again.body.duplicate).toBe(true)
+    expect(again.body.referralBonusAwarded).toBe(0)
+    expect(store.findUserByUsername('friendgoa')?.coins).toBe(80)
+    expect(store.findUserByUsername('hostgoa')?.coins).toBe(80)
+
+    const secondPuzzle = await guest.post('/api/completions').send({
+      puzzleId: 4,
+      mode: 'archive',
+      istDate: '2026-12-19',
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(secondPuzzle.body.referralBonusAwarded).toBe(0)
+    expect(store.findUserByUsername('friendgoa')?.coins).toBe(80)
+  })
+
+  it('returns daily rank after a daily completion', async () => {
+    const { app } = appWithStore()
+    const agent = request.agent(app)
+    await agent.post('/api/auth/register').send({
+      email: 'rank@example.com',
+      username: 'rankgoa',
+      password: 'susegad',
+    })
+    const complete = await agent.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: '2026-12-20',
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(complete.body.dailyRank).toBe(1)
+    expect(complete.body.dailyTotal).toBe(1)
+    expect(complete.body.profile.dailyRank).toBe(1)
+    expect(complete.body.profile.coins).toBe(45)
+  })
+
+  it('spends coins on extra life, hint, and streak freeze', async () => {
+    const { app } = appWithStore()
+    const agent = request.agent(app)
+    await agent.post('/api/auth/register').send({
+      email: 'coins@example.com',
+      username: 'coingoa',
+      password: 'susegad',
+    })
+
+    const life = await agent.post('/api/coins/spend').send({
+      item: 'extra_life',
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: '2026-12-20',
+    })
+    expect(life.status).toBe(200)
+    expect(life.body.coins).toBe(5)
+
+    const broke = await agent.post('/api/coins/spend').send({ item: 'extra_hint' })
+    expect(broke.status).toBe(400)
+
+    const rich = request.agent(app)
+    await rich.post('/api/auth/register').send({
+      email: 'rich@example.com',
+      username: 'richgoa',
+      password: 'susegad',
+    })
+    const hint = await rich.post('/api/coins/spend').send({ item: 'extra_hint' })
+    expect(hint.status).toBe(200)
+    expect(hint.body.coins).toBe(15)
+    expect(hint.body.hintsBalance).toBe(4)
+
+    const freeze = await rich.post('/api/coins/spend').send({ item: 'streak_freeze' })
+    expect(freeze.status).toBe(400)
+
+    const funded = request.agent(app)
+    await funded.post('/api/auth/register').send({
+      email: 'freeze@example.com',
+      username: 'freezegoa',
+      password: 'susegad',
+    })
+    await funded.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: '2026-12-20',
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    const bought = await funded.post('/api/coins/spend').send({ item: 'streak_freeze' })
+    expect(bought.status).toBe(200)
+    expect(bought.body.streakFreezes).toBe(1)
+    expect(bought.body.coins).toBe(5)
+  })
+
+  it('asks guests to sign in before spending coins', async () => {
+    const { app } = appWithStore()
+    const denied = await request(app).post('/api/coins/spend').send({ item: 'extra_hint' })
+    expect(denied.status).toBe(401)
   })
 })

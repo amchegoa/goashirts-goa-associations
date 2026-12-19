@@ -1,3 +1,4 @@
+import { inviteUrl } from './coins'
 import { TIER_EMOJI, type GuessRow } from './types'
 
 export function formatGuessGrid(guesses: GuessRow[]): string {
@@ -10,6 +11,10 @@ export function groupsFound(guesses: GuessRow[]): number {
   return guesses.filter((guess) => guess.correct).length
 }
 
+export function formatRankLabel(rank?: number | null): string | null {
+  return rank && rank > 0 ? `Rank #${rank}` : null
+}
+
 export function buildShareText(options: {
   puzzleNumber: number
   theme: string
@@ -18,16 +23,24 @@ export function buildShareText(options: {
   won: boolean
   mistakes: number
   score?: number
+  username?: string | null
+  rank?: number | null
 }): string {
   const label = `Goa Grid #${options.puzzleNumber} (${options.theme})`
   const grid = formatGuessGrid(options.guesses)
   const found = groupsFound(options.guesses)
+  const url = inviteUrl(options.username)
+  const rank = formatRankLabel(options.rank)
+  const stats = [`Score: ${options.score ?? 0}`, rank, `Streak: ${options.streak}`, `Groups: ${found}/4`]
+    .filter(Boolean)
+    .join(' · ')
 
   if (!options.won) {
     return [
       `${label} — ${found}/4 Groups! This one got me 😅`,
       grid,
-      `Can you crack today’s Goa word puzzle? 👉 https://play.goashirts.com`,
+      stats,
+      `Can you crack today’s Goa word puzzle? 👉 ${url}`,
     ].join('\n')
   }
 
@@ -35,8 +48,8 @@ export function buildShareText(options: {
   return [
     `${label} — ${result}`,
     grid,
-    `Score: ${options.score ?? 0} · Streak: ${options.streak}`,
-    `Can you beat my board? Play today’s free Goa word puzzle 👉 https://play.goashirts.com`,
+    stats,
+    `Can you beat my board? Play today’s free Goa word puzzle 👉 ${url}`,
   ].join('\n')
 }
 

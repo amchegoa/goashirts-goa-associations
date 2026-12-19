@@ -1,4 +1,6 @@
 import type { CardRarity } from '../src/game/types.ts'
+import type { AvatarId } from '../src/game/avatars.ts'
+import type { CoinSpendItem } from '../src/game/coins.ts'
 
 export interface UserRecord {
   id: string
@@ -13,6 +15,11 @@ export interface UserRecord {
   hintsBalance: number
   lastDailyDate: string | null
   createdAt: string
+  avatarId: AvatarId
+  coins: number
+  streakFreezes: number
+  referredByUserId: string | null
+  referralRewarded: boolean
 }
 
 export interface CompletionRecord {
@@ -49,6 +56,15 @@ export interface TransferRecord {
   transferredAt: string
 }
 
+export interface CoinTransaction {
+  id: string
+  userId: string
+  delta: number
+  reason: string
+  meta: Record<string, unknown>
+  createdAt: string
+}
+
 export interface PublicProfile {
   id: string
   email: string
@@ -59,6 +75,13 @@ export interface PublicProfile {
   totalScore: number
   hintsBalance: number
   lastDailyDate: string | null
+  avatarId: AvatarId
+  coins: number
+  streakFreezes: number
+  dailyRank: number | null
+  dailyTotal: number
+  allTimeRank: number | null
+  allTimeTotal: number
 }
 
 export interface MintedCardView {
@@ -81,6 +104,7 @@ export interface LeaderboardRow {
   streak: number
   holoCount: number
   goldCount: number
+  avatarId: AvatarId
 }
 
 export interface CompleteInput {
@@ -92,6 +116,25 @@ export interface CompleteInput {
   won: boolean
 }
 
+export interface CompleteResult {
+  profile: PublicProfile
+  minted: MintedCardView[]
+  duplicate: boolean
+  referralBonusAwarded: number
+  coinsAwarded: number
+  dailyRank: number | null
+  dailyTotal: number
+  allTimeRank: number | null
+  allTimeTotal: number
+}
+
+export interface PlayerRanks {
+  dailyRank: number | null
+  dailyTotal: number
+  allTimeRank: number | null
+  allTimeTotal: number
+}
+
 export interface GuestSyncItem {
   puzzleId: number
   mode: 'daily' | 'archive'
@@ -99,4 +142,27 @@ export interface GuestSyncItem {
   mistakes: number
   hintsUsed: number
   won: boolean
+}
+
+export interface CreateUserInput {
+  email: string
+  username: string
+  displayName: string
+  passwordHash: string
+  avatarId?: string
+  referredByUserId?: string | null
+}
+
+export interface SpendInput {
+  item: CoinSpendItem
+  puzzleId?: number
+  mode?: 'daily' | 'archive'
+  istDate?: string
+}
+
+export interface SpendResult {
+  profile: PublicProfile
+  coins: number
+  streakFreezes: number
+  hintsBalance: number
 }

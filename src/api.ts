@@ -8,6 +8,13 @@ export interface Profile {
   totalScore: number
   hintsBalance: number
   lastDailyDate: string | null
+  avatarId: string
+  coins: number
+  streakFreezes: number
+  dailyRank: number | null
+  dailyTotal: number
+  allTimeRank: number | null
+  allTimeTotal: number
 }
 
 export interface MintedCard {
@@ -45,8 +52,10 @@ export function registerAccount(body: {
   password: string
   displayName: string
   guestProgress: unknown[]
+  avatarId?: string
+  ref?: string | null
 }) {
-  return request<{ profile: Profile; minted: MintedCard[] }>('/api/auth/register', {
+  return request<{ profile: Profile; minted: MintedCard[]; referralBonusAwarded: number }>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify(body),
   })
@@ -63,6 +72,13 @@ export function logoutAccount() {
   return request<{ ok: true }>('/api/auth/logout', { method: 'POST' })
 }
 
+export function updateAvatar(avatarId: string) {
+  return request<{ profile: Profile }>('/api/profile/avatar', {
+    method: 'PATCH',
+    body: JSON.stringify({ avatarId }),
+  })
+}
+
 export function completePuzzle(body: {
   puzzleId: number
   mode: 'daily' | 'archive'
@@ -71,7 +87,34 @@ export function completePuzzle(body: {
   hintsUsed: number
   won: boolean
 }) {
-  return request<{ profile: Profile; minted: MintedCard[]; duplicate: boolean }>('/api/puzzles/complete', {
+  return request<{
+    profile: Profile
+    minted: MintedCard[]
+    duplicate: boolean
+    referralBonusAwarded: number
+    coinsAwarded: number
+    dailyRank: number | null
+    dailyTotal: number
+    allTimeRank: number | null
+    allTimeTotal: number
+  }>('/api/completions', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+export function spendCoins(body: {
+  item: 'extra_life' | 'extra_hint' | 'streak_freeze'
+  puzzleId?: number
+  mode?: 'daily' | 'archive'
+  istDate?: string
+}) {
+  return request<{
+    profile: Profile
+    coins: number
+    streakFreezes: number
+    hintsBalance: number
+  }>('/api/coins/spend', {
     method: 'POST',
     body: JSON.stringify(body),
   })
@@ -84,6 +127,7 @@ export function fetchMyCards() {
 export function fetchLeaderboard(scope: 'daily' | 'alltime') {
   return request<{
     scope: string
+    total: number
     rows: Array<{
       rank: number
       username: string
@@ -92,6 +136,7 @@ export function fetchLeaderboard(scope: 'daily' | 'alltime') {
       streak: number
       holoCount: number
       goldCount: number
+      avatarId: string
     }>
     me: { rank: number; score: number } | null
   }>(`/api/leaderboard?scope=${scope}`)

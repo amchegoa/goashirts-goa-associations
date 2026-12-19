@@ -1,3 +1,5 @@
+import { avatarSvg } from './avatars'
+import { inviteHostPath } from './coins'
 import { groupsFound } from './share'
 import { TIER_COLORS, type DifficultyGrade, type GuessRow } from './types'
 
@@ -11,6 +13,9 @@ export interface ShareCardOptions {
   streak: number
   mistakes: number
   won: boolean
+  username?: string | null
+  avatarId?: string | null
+  rank?: number | null
 }
 
 const WIDTH = 1080
@@ -26,13 +31,15 @@ export async function renderShareCard(options: ShareCardOptions): Promise<Blob> 
 
   await loadShareFonts()
   const pattern = await loadPattern()
+  const avatar = options.username ? await loadSvgImage(avatarSvg(options.avatarId)) : null
 
   paintBackdrop(ctx, pattern)
   paintHeader(ctx, options)
+  paintPlayer(ctx, options, avatar)
   paintHero(ctx, options)
-  paintGrid(ctx, options.guesses)
+  paintGrid(ctx, options)
   paintStats(ctx, options)
-  paintFooter(ctx)
+  paintFooter(ctx, options)
 
   return await new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -53,9 +60,13 @@ async function loadShareFonts() {
 }
 
 async function loadPattern(): Promise<HTMLImageElement | null> {
+  return loadSvgImage(PATTERN_SVG)
+}
+
+async function loadSvgImage(svg: string): Promise<HTMLImageElement | null> {
   try {
     const image = new Image()
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PATTERN_SVG)}`
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
     await image.decode()
     return image
   } catch {
@@ -121,33 +132,84 @@ function paintHeader(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   ctx.fillText(grade, gradeX + gradeWidth / 2, 106)
 }
 
+function paintPlayer(ctx: CanvasRenderingContext2D, options: ShareCardOptions, avatar: HTMLImageElement | null) {
+  if (!options.username) return
+  const rankLabel = options.rank && options.rank > 0 ? `RANK #${options.rank}` : null
+  const name = `@${options.username}`
+  ctx.font = '800 28px "Nunito Sans", sans-serif'
+  const nameWidth = ctx.measureText(name).width
+  ctx.font = '800 20px "Nunito Sans", sans-serif'
+  const rankWidth = rankLabel ? ctx.measureText(rankLabel).width + 28 : 0
+  const pillW = 28 + 52 + 16 + nameWidth + (rankLabel ? 16 + rankWidth : 0) + 28
+  const pillX = (WIDTH - pillW) / 2
+  const pillY = 128
+  roundRect(ctx, pillX, pillY, pillW, 64, 32)
+  ctx.fillStyle = 'rgba(255, 248, 238, 0.16)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 248, 238, 0.28)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  const avatarX = pillX + 28
+  const avatarY = pillY + 10
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(avatarX + 22, avatarY + 22, 22, 0, Math.PI * 2)
+  ctx.closePath()
+  ctx.clip()
+  if (avatar) ctx.drawImage(avatar, avatarX, avatarY, 44, 44)
+  else {
+    ctx.fillStyle = '#f59e0b'
+    ctx.fill()
+  }
+  ctx.restore()
+
+  ctx.fillStyle = '#fff8ee'
+  ctx.font = '800 28px "Nunito Sans", sans-serif'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(name, avatarX + 60, pillY + 32)
+
+  if (rankLabel) {
+    const rankX = avatarX + 60 + nameWidth + 16
+    roundRect(ctx, rankX, pillY + 16, rankWidth, 32, 16)
+    ctx.fillStyle = '#f6d365'
+    ctx.fill()
+    ctx.fillStyle = '#241910'
+    ctx.font = '800 18px "Nunito Sans", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillText(rankLabel, rankX + rankWidth / 2, pillY + 32)
+  }
+}
+
 function paintHero(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   const found = groupsFound(options.guesses)
   const headline = !options.won ? 'SO CLOSE!' : options.mistakes === 0 ? 'PERFECT SOLVE!' : 'BOARD SOLVED!'
+  const signedIn = Boolean(options.username)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = '#fff6e4'
-  ctx.font = '700 76px Fraunces, Georgia, serif'
-  ctx.fillText(headline, 540, 236)
+  ctx.font = '700 72px Fraunces, Georgia, serif'
+  ctx.fillText(headline, 540, signedIn ? 268 : 236)
 
   ctx.fillStyle = '#f3e2c4'
-  ctx.font = '800 34px "Nunito Sans", sans-serif'
-  ctx.fillText(options.theme, 540, 286)
+  ctx.font = '800 32px "Nunito Sans", sans-serif'
+  ctx.fillText(options.theme, 540, signedIn ? 314 : 286)
 
   if (!options.won) {
     ctx.fillStyle = '#f6d7a8'
     ctx.font = '800 24px "Nunito Sans", sans-serif'
-    ctx.fillText(`${found}/4 Groups Found`, 540, 324)
+    ctx.fillText(`${found}/4 Groups Found`, 540, signedIn ? 350 : 324)
   }
 }
 
-function gridMetrics(rowCount: number, lost: boolean) {
+function gridMetrics(rowCount: number, lost: boolean, signedIn: boolean) {
   const rows = Math.max(rowCount, 1)
-  const cardY = lost ? 348 : 318
+  const cardY = signedIn ? (lost ? 372 : 346) : lost ? 348 : 318
   const cardBottom = 1068
   const innerPad = 28
   const gap = rows > 5 ? 12 : 18
-  const maxTile = 152
+  const maxTile = signedIn ? 140 : 152
   const availableH = cardBottom - cardY - innerPad * 2
   const tile = Math.min(maxTile, Math.floor((availableH - gap * (rows - 1)) / rows))
   const gridW = tile * 4 + gap * 3
@@ -156,9 +218,9 @@ function gridMetrics(rowCount: number, lost: boolean) {
   return { gap, tile, gridW, gridH, cardY, cardH, statsY: Math.min(1104, cardY + cardH + 20) }
 }
 
-function paintGrid(ctx: CanvasRenderingContext2D, guesses: GuessRow[]) {
-  const lost = guesses.filter((guess) => guess.correct).length < 4
-  const { gap, tile, gridW, gridH, cardY, cardH } = gridMetrics(guesses.length, lost)
+function paintGrid(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
+  const lost = options.guesses.filter((guess) => guess.correct).length < 4
+  const { gap, tile, gridW, gridH, cardY, cardH } = gridMetrics(options.guesses.length, lost, Boolean(options.username))
   const cardPadX = 36
   const cardW = gridW + cardPadX * 2
   const cardX = (WIDTH - cardW) / 2
@@ -174,7 +236,7 @@ function paintGrid(ctx: CanvasRenderingContext2D, guesses: GuessRow[]) {
   const startY = cardY + (cardH - gridH) / 2
   const radius = Math.max(16, Math.round(tile * 0.18))
 
-  guesses.forEach((guess, row) => {
+  options.guesses.forEach((guess, row) => {
     guess.difficulties.forEach((tier, col) => {
       const x = startX + col * (tile + gap)
       const y = startY + row * (tile + gap)
@@ -193,16 +255,24 @@ function paintGrid(ctx: CanvasRenderingContext2D, guesses: GuessRow[]) {
 
 function paintStats(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   const found = groupsFound(options.guesses)
-  const pills = [
-    ['SCORE', String(options.score)],
-    ['STREAK', String(options.streak)],
-    ['GROUPS', `${found}/4`],
-  ]
-  const pillW = 268
-  const gap = 22
-  const total = pillW * 3 + gap * 2
+  const ranked = Boolean(options.username && options.rank && options.rank > 0)
+  const pills = ranked
+    ? [
+        ['SCORE', String(options.score)],
+        ['RANK', `#${options.rank}`],
+        ['STREAK', String(options.streak)],
+        ['GROUPS', `${found}/4`],
+      ]
+    : [
+        ['SCORE', String(options.score)],
+        ['STREAK', String(options.streak)],
+        ['GROUPS', `${found}/4`],
+      ]
+  const pillW = ranked ? 214 : 268
+  const gap = ranked ? 16 : 22
+  const total = pillW * pills.length + gap * (pills.length - 1)
   const startX = (WIDTH - total) / 2
-  const y = gridMetrics(options.guesses.length, !options.won).statsY
+  const y = gridMetrics(options.guesses.length, !options.won, Boolean(options.username)).statsY
 
   pills.forEach(([label, value], index) => {
     const x = startX + index * (pillW + gap)
@@ -215,20 +285,21 @@ function paintStats(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
     ctx.textBaseline = 'alphabetic'
     ctx.fillText(label, x + pillW / 2, y + 38)
     ctx.fillStyle = '#241910'
-    ctx.font = '800 42px "Nunito Sans", sans-serif'
+    ctx.font = ranked ? '800 36px "Nunito Sans", sans-serif' : '800 42px "Nunito Sans", sans-serif'
     ctx.fillText(value, x + pillW / 2, y + 86)
   })
 }
 
-function paintFooter(ctx: CanvasRenderingContext2D) {
-  roundRect(ctx, 90, 1236, 900, 78, 28)
+function paintFooter(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
+  const host = inviteHostPath(options.username)
+  roundRect(ctx, 70, 1236, 940, 78, 28)
   ctx.fillStyle = '#f6d365'
   ctx.fill()
   ctx.fillStyle = '#241910'
-  ctx.font = '800 30px "Nunito Sans", sans-serif'
+  ctx.font = host.length > 28 ? '800 26px "Nunito Sans", sans-serif' : '800 30px "Nunito Sans", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('Can you beat my board?  ·  play.goashirts.com', 540, 1275)
+  ctx.fillText(`Can you beat my board?  ·  ${host}`, 540, 1275)
 }
 
 function gradeFill(grade: DifficultyGrade): string {

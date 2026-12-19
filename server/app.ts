@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import cookieParser from 'cookie-parser'
 import express from 'express'
+import { isAvatarId } from '../src/game/avatars.ts'
 import { getISTDateString } from '../src/game/daily.ts'
 import {
   hashPassword,
@@ -15,15 +16,21 @@ import {
 } from './auth.ts'
 import { MemoryStore } from './memory.ts'
 import type { PgStore } from './pg.ts'
-import type { GuestSyncItem } from './types.ts'
+import type { CoinSpendItem } from '../src/game/coins.ts'
+import type { GuestSyncItem, PublicProfile } from './types.ts'
 
 const COOKIE = 'gs_session'
+const USERNAME_TAKEN = 'That username is already taken — try another one.'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 type Store = MemoryStore | PgStore
 
 async function maybe<T>(value: T | Promise<T>): Promise<T> {
   return await value
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: string }).code === '23505')
 }
 
 export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memory'; serveStatic?: boolean }) {
@@ -42,6 +49,27 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
 
   const currentUserId = (req: express.Request) => readSession(req.cookies?.[COOKIE])
 
+  const profileWithRanks = async (userId: string): Promise<PublicProfile | null> => {
+    const user = await maybe(store.getUser(userId))
+    if (!user) return null
+    const ranks = await maybe(store.playerRanks(userId, getISTDateString()))
+    return {
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      displayName: user.displayName,
+      streakCurrent: user.streakCurrent,
+      streakBest: user.streakBest,
+      totalScore: user.totalScore,
+      hintsBalance: user.hintsBalance,
+      lastDailyDate: user.lastDailyDate,
+      avatarId: user.avatarId,
+      coins: user.coins,
+      streakFreezes: user.streakFreezes,
+      ...ranks,
+    }
+  }
+
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, db: options?.dbMode ?? 'memory' })
   })
@@ -52,43 +80,59 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       const username = normalizeUsername(String(req.body.username ?? ''))
       const password = String(req.body.password ?? '')
       const displayName = String(req.body.displayName ?? username)
+      const avatarId = String(req.body.avatarId ?? 'palm')
       if (!isValidEmail(email) || !isValidUsername(username) || password.length < 6) {
         res.status(400).json({ error: 'Check email, @username, and a password of 6+ characters.' })
         return
       }
-      if ((await maybe(store.findUserByEmail(email))) || (await maybe(store.findUserByUsername(username)))) {
-        res.status(409).json({ error: 'That email or @username is already taken.' })
+      if (await maybe(store.findUserByUsername(username))) {
+        res.status(409).json({ error: USERNAME_TAKEN })
         return
       }
+      if (await maybe(store.findUserByEmail(email))) {
+        res.status(409).json({ error: 'That email is already registered.' })
+        return
+      }
+
+      let referredByUserId: string | null = null
+      const ref = normalizeUsername(String(req.body.ref ?? ''))
+      if (ref && isValidUsername(ref) && ref !== username) {
+        const referrer = await maybe(store.findUserByUsername(ref))
+        if (referrer) referredByUserId = referrer.id
+      }
+
       const user = await maybe(
         store.createUser({
           email,
           username,
           displayName,
           passwordHash: hashPassword(password),
+          avatarId: isAvatarId(avatarId) ? avatarId : 'palm',
+          referredByUserId,
         }),
       )
       const guestProgress = Array.isArray(req.body.guestProgress) ? (req.body.guestProgress as GuestSyncItem[]) : []
       let minted: unknown[] = []
-      let profile = {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        streakCurrent: user.streakCurrent,
-        streakBest: user.streakBest,
-        totalScore: user.totalScore,
-        hintsBalance: user.hintsBalance,
-        lastDailyDate: user.lastDailyDate,
-      }
+      let profile = (await profileWithRanks(user.id))!
+      let referralBonusAwarded = 0
       for (const item of guestProgress) {
         const result = await maybe(store.complete(user.id, item))
         profile = result.profile
         minted = minted.concat(result.minted)
+        referralBonusAwarded = Math.max(referralBonusAwarded, result.referralBonusAwarded)
       }
       setSession(res, user.id)
-      res.json({ profile, minted, googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID) })
+      res.json({
+        profile,
+        minted,
+        referralBonusAwarded,
+        googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID),
+      })
     } catch (error) {
+      if (isUniqueViolation(error)) {
+        res.status(409).json({ error: USERNAME_TAKEN })
+        return
+      }
       res.status(500).json({ error: error instanceof Error ? error.message : 'Register failed' })
     }
   })
@@ -102,19 +146,7 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       return
     }
     setSession(res, user.id)
-    res.json({
-      profile: {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        streakCurrent: user.streakCurrent,
-        streakBest: user.streakBest,
-        totalScore: user.totalScore,
-        hintsBalance: user.hintsBalance,
-        lastDailyDate: user.lastDailyDate,
-      },
-    })
+    res.json({ profile: await profileWithRanks(user.id) })
   })
 
   app.post('/api/auth/logout', (_req, res) => {
@@ -128,28 +160,28 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       res.json({ profile: null, googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID) })
       return
     }
-    const user = await maybe(store.getUser(userId))
-    if (!user) {
-      res.json({ profile: null, googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID) })
-      return
-    }
     res.json({
-      profile: {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        displayName: user.displayName,
-        streakCurrent: user.streakCurrent,
-        streakBest: user.streakBest,
-        totalScore: user.totalScore,
-        hintsBalance: user.hintsBalance,
-        lastDailyDate: user.lastDailyDate,
-      },
+      profile: await profileWithRanks(userId),
       googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID),
     })
   })
 
-  app.post('/api/puzzles/complete', async (req, res) => {
+  app.patch('/api/profile/avatar', async (req, res) => {
+    const userId = currentUserId(req)
+    if (!userId) {
+      res.status(401).json({ error: 'Sign in to change your avatar.' })
+      return
+    }
+    const avatarId = String(req.body.avatarId ?? '')
+    if (!isAvatarId(avatarId)) {
+      res.status(400).json({ error: 'Pick one of the Goan avatars.' })
+      return
+    }
+    await maybe(store.updateAvatar(userId, avatarId))
+    res.json({ profile: await profileWithRanks(userId) })
+  })
+
+  const completeHandler = async (req: express.Request, res: express.Response) => {
     const userId = currentUserId(req)
     if (!userId) {
       res.status(401).json({ error: 'Sign in to record this solve on the ledger.' })
@@ -169,6 +201,39 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       res.json(result)
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Could not record solve' })
+    }
+  }
+
+  app.post('/api/puzzles/complete', completeHandler)
+  app.post('/api/completions', completeHandler)
+
+  app.post('/api/coins/spend', async (req, res) => {
+    const userId = currentUserId(req)
+    if (!userId) {
+      res.status(401).json({ error: 'Sign in to use coins. New accounts get 30 free coins.' })
+      return
+    }
+    const item = String(req.body.item ?? '') as CoinSpendItem
+    if (item !== 'extra_life' && item !== 'extra_hint' && item !== 'streak_freeze') {
+      res.status(400).json({ error: 'Choose extra life, extra hint, or streak freeze.' })
+      return
+    }
+    try {
+      const result = await maybe(
+        store.spend(userId, {
+          item,
+          puzzleId: Number(req.body.puzzleId),
+          mode: req.body.mode === 'daily' ? 'daily' : 'archive',
+          istDate: String(req.body.istDate || getISTDateString()),
+        }),
+      )
+      res.json({
+        ...result,
+        profile: await profileWithRanks(userId),
+      })
+    } catch (error) {
+      const status = error && typeof error === 'object' && 'status' in error ? Number((error as { status: number }).status) : 500
+      res.status(status || 500).json({ error: error instanceof Error ? error.message : 'Could not spend coins' })
     }
   })
 

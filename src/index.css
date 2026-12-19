@@ -126,6 +126,85 @@ button { cursor: pointer; }
   padding: 0 12px;
 }
 
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 132px;
+  overflow: hidden;
+}
+
+.coins-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #f6d365;
+  color: #241910;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.coin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff4c2, #d97706);
+  box-shadow: inset 0 0 0 1px rgba(120, 53, 15, 0.25);
+}
+
+.goa-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.goa-avatar svg { display: block; width: 100%; height: 100%; }
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.avatar-choice {
+  border: 0;
+  background: transparent;
+  padding: 2px;
+  border-radius: 999px;
+  min-height: 40px;
+}
+
+.avatar-choice.active {
+  box-shadow: 0 0 0 2px #17323f;
+}
+
+.hub-player-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.hub-player-head strong { margin-bottom: 4px; }
+
+.hub-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.freeze-count {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
 .rules-btn { font-size: 13px; }
 
 .icon-btn { width: 44px; padding: 0; }
@@ -511,6 +590,12 @@ button { cursor: pointer; }
   gap: 8px;
   align-items: center;
 }
+
+.rank-row {
+  justify-content: flex-start;
+}
+
+.rank-row div { flex: 1; }
 
 .level-card strong, .rank-row strong { display: block; }
 .level-card span, .rank-row span { font-size: 12px; color: var(--ink-soft); font-weight: 700; }

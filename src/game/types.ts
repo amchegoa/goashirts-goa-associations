@@ -52,6 +52,7 @@ export interface GameState {
   guesses: GuessRow[]
   shake: boolean
   toast: string | null
+  extraLivesUsed: number
 }
 
 export interface DailyStats {

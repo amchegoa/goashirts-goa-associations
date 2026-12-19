@@ -9,13 +9,34 @@ export function nextStreak(options: {
   istDate: string
   won: boolean
   mode: 'daily' | 'archive'
+  streakFreezes?: number
 }): number {
-  if (options.mode !== 'daily') return options.streakCurrent
-  if (!options.won) return 0
-  if (!options.lastDailyDate) return 1
-  if (options.lastDailyDate === options.istDate) return options.streakCurrent
-  const yesterday = new Date(Date.parse(`${options.istDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
-  return options.lastDailyDate === yesterday ? options.streakCurrent + 1 : 1
+  return nextStreakDetailed(options).streak
+}
+
+export function nextStreakDetailed(options: {
+  lastDailyDate: string | null
+  streakCurrent: number
+  istDate: string
+  won: boolean
+  mode: 'daily' | 'archive'
+  streakFreezes?: number
+}): { streak: number; freezeUsed: boolean } {
+  if (options.mode !== 'daily') return { streak: options.streakCurrent, freezeUsed: false }
+  if (!options.won) return { streak: 0, freezeUsed: false }
+  if (!options.lastDailyDate) return { streak: 1, freezeUsed: false }
+  if (options.lastDailyDate === options.istDate) return { streak: options.streakCurrent, freezeUsed: false }
+  const yesterday = shiftIstDate(options.istDate, -1)
+  if (options.lastDailyDate === yesterday) return { streak: options.streakCurrent + 1, freezeUsed: false }
+  const twoDaysAgo = shiftIstDate(options.istDate, -2)
+  if (options.lastDailyDate === twoDaysAgo && (options.streakFreezes ?? 0) > 0) {
+    return { streak: options.streakCurrent + 1, freezeUsed: true }
+  }
+  return { streak: 1, freezeUsed: false }
+}
+
+function shiftIstDate(istDate: string, days: number): string {
+  return new Date(Date.parse(`${istDate}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
 export function completionScore(options: {

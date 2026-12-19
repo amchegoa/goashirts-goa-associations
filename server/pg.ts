@@ -1,9 +1,28 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { CARD_CATALOG, findCardByCode, formatSerial, getCardByCode } from '../src/game/cards.ts'
+import {
+  COIN_COSTS,
+  DAILY_WIN_COINS,
+  MAX_EXTRA_LIVES,
+  PERFECT_DAILY_COINS,
+  puzzleSpendKey,
+  REFERRAL_COINS,
+  SIGNUP_COINS,
+  STREAK_MILESTONE_COINS,
+} from '../src/game/coins.ts'
 import { STARTING_HINTS } from '../src/game/types.ts'
-import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreak, puzzleCardFor, starsFor } from './logic.ts'
-import type { CompleteInput, LeaderboardRow, MintedCardView, PublicProfile, UserRecord } from './types.ts'
+import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
+import { avatarOrPalm, publicProfile } from './profile.ts'
+import type {
+  CompleteInput,
+  CreateUserInput,
+  LeaderboardRow,
+  MintedCardView,
+  SpendInput,
+  SpendResult,
+  UserRecord,
+} from './types.ts'
 
 const { Pool } = pg
 
@@ -99,6 +118,38 @@ export async function migrate(pool: pg.Pool): Promise<void> {
       ON user_cards (owner_user_id, card_code);
   `)
 
+  await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_id TEXT NOT NULL DEFAULT 'palm';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INTEGER NOT NULL DEFAULT 30;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freezes INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_user_id UUID REFERENCES users(id);
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_rewarded BOOLEAN NOT NULL DEFAULT FALSE;
+  `)
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS coin_transactions (
+      id SERIAL PRIMARY KEY,
+      user_id UUID NOT NULL REFERENCES users(id),
+      delta INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      meta JSONB DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS coin_transactions_user_idx ON coin_transactions (user_id, created_at);
+  `)
+
+  await pool.query(`
+    WITH ranked AS (
+      SELECT id, ROW_NUMBER() OVER (PARTITION BY LOWER(username) ORDER BY created_at ASC, id ASC) AS rn
+      FROM users
+    )
+    UPDATE users
+    SET username = LEFT(users.username, 12) || '_' || SUBSTRING(REPLACE(users.id::text, '-', ''), 1, 7)
+    FROM ranked
+    WHERE users.id = ranked.id AND ranked.rn > 1;
+  `)
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (LOWER(username));`)
+
   for (const card of CARD_CATALOG) {
     await pool.query(
       `INSERT INTO card_catalog (
@@ -143,20 +194,11 @@ function mapUser(row: Record<string, unknown>): UserRecord {
     hintsBalance: Number(row.hints_balance),
     lastDailyDate: row.last_daily_date ? String(row.last_daily_date) : null,
     createdAt: new Date(String(row.created_at)).toISOString(),
-  }
-}
-
-function publicProfile(user: UserRecord): PublicProfile {
-  return {
-    id: user.id,
-    email: user.email,
-    username: user.username,
-    displayName: user.displayName,
-    streakCurrent: user.streakCurrent,
-    streakBest: user.streakBest,
-    totalScore: user.totalScore,
-    hintsBalance: user.hintsBalance,
-    lastDailyDate: user.lastDailyDate,
+    avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'palm'),
+    coins: Number(row.coins ?? 30),
+    streakFreezes: Number(row.streak_freezes ?? 0),
+    referredByUserId: row.referred_by_user_id ? String(row.referred_by_user_id) : null,
+    referralRewarded: Boolean(row.referral_rewarded),
   }
 }
 
@@ -177,7 +219,7 @@ export class PgStore {
   }
 
   async findUserByUsername(username: string) {
-    const result = await this.pool.query('SELECT * FROM users WHERE username = $1', [username])
+    const result = await this.pool.query('SELECT * FROM users WHERE LOWER(username) = LOWER($1)', [username])
     return result.rows[0] ? mapUser(result.rows[0]) : null
   }
 
@@ -186,14 +228,121 @@ export class PgStore {
     return result.rows[0] ? mapUser(result.rows[0]) : null
   }
 
-  async createUser(input: { email: string; username: string; displayName: string; passwordHash: string }) {
+  async createUser(input: CreateUserInput) {
     const id = randomUUID()
-    const result = await this.pool.query(
-      `INSERT INTO users (id, email, username, display_name, password_hash, hints_balance)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [id, input.email, input.username, input.displayName, input.passwordHash, STARTING_HINTS],
-    )
-    return mapUser(result.rows[0])
+    const client = await this.pool.connect()
+    try {
+      await client.query('BEGIN')
+      const result = await client.query(
+        `INSERT INTO users (
+           id, email, username, display_name, password_hash, hints_balance,
+           avatar_id, coins, streak_freezes, referred_by_user_id, referral_rewarded
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,FALSE) RETURNING *`,
+        [
+          id,
+          input.email,
+          input.username,
+          input.displayName,
+          input.passwordHash,
+          STARTING_HINTS,
+          avatarOrPalm(input.avatarId),
+          SIGNUP_COINS,
+          input.referredByUserId ?? null,
+        ],
+      )
+      await client.query(
+        `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'signup','{}'::jsonb)`,
+        [id, SIGNUP_COINS],
+      )
+      await client.query('COMMIT')
+      return mapUser(result.rows[0])
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+  }
+
+  async updateAvatar(userId: string, avatarId: string) {
+    const result = await this.pool.query('UPDATE users SET avatar_id = $2 WHERE id = $1 RETURNING *', [
+      userId,
+      avatarOrPalm(avatarId),
+    ])
+    if (!result.rows[0]) throw new Error('User not found')
+    return publicProfile(mapUser(result.rows[0]))
+  }
+
+  async spend(userId: string, input: SpendInput): Promise<SpendResult> {
+    const client = await this.pool.connect()
+    try {
+      await client.query('BEGIN')
+      const userResult = await client.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [userId])
+      if (!userResult.rows[0]) throw new Error('User not found')
+      const user = mapUser(userResult.rows[0])
+      const cost = COIN_COSTS[input.item]
+      if (user.coins < cost) {
+        const error = new Error('Not enough coins') as Error & { status: number }
+        error.status = 400
+        throw error
+      }
+
+      if (input.item === 'extra_life') {
+        const key = puzzleSpendKey({
+          mode: input.mode === 'daily' ? 'daily' : 'archive',
+          puzzleId: Number(input.puzzleId),
+          istDate: String(input.istDate ?? ''),
+        })
+        const used = await client.query(
+          `SELECT COUNT(*)::int AS count FROM coin_transactions
+           WHERE user_id = $1 AND reason = 'extra_life' AND meta->>'puzzleKey' = $2`,
+          [userId, key],
+        )
+        if (Number(used.rows[0]?.count ?? 0) >= MAX_EXTRA_LIVES) {
+          const error = new Error('Extra lives already used on this board') as Error & { status: number }
+          error.status = 400
+          throw error
+        }
+        await client.query('UPDATE users SET coins = coins - $2 WHERE id = $1', [userId, cost])
+        await client.query(
+          `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'extra_life',$3::jsonb)`,
+          [userId, -cost, JSON.stringify({ puzzleKey: key })],
+        )
+      } else if (input.item === 'extra_hint') {
+        await client.query('UPDATE users SET coins = coins - $2, hints_balance = hints_balance + 1 WHERE id = $1', [
+          userId,
+          cost,
+        ])
+        await client.query(
+          `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'extra_hint','{}'::jsonb)`,
+          [userId, -cost],
+        )
+      } else {
+        await client.query('UPDATE users SET coins = coins - $2, streak_freezes = streak_freezes + 1 WHERE id = $1', [
+          userId,
+          cost,
+        ])
+        await client.query(
+          `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'streak_freeze','{}'::jsonb)`,
+          [userId, -cost],
+        )
+      }
+
+      const updated = await client.query('SELECT * FROM users WHERE id = $1', [userId])
+      await client.query('COMMIT')
+      const profile = publicProfile(mapUser(updated.rows[0]))
+      return {
+        profile,
+        coins: profile.coins,
+        streakFreezes: profile.streakFreezes,
+        hintsBalance: profile.hintsBalance,
+      }
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
   }
 
   private async mint(
@@ -239,16 +388,28 @@ export class PgStore {
       )
       if (dup.rows[0]) {
         await client.query('COMMIT')
-        return { profile: publicProfile(user), minted: [] as MintedCardView[], duplicate: true }
+        const ranks = await this.playerRanks(userId, input.istDate)
+        return {
+          profile: { ...publicProfile(user), ...ranks },
+          minted: [] as MintedCardView[],
+          duplicate: true,
+          referralBonusAwarded: 0,
+          coinsAwarded: 0,
+          ...ranks,
+        }
       }
 
-      const streak = nextStreak({
+      const prior = await client.query('SELECT COUNT(*)::int AS count FROM puzzle_completions WHERE user_id = $1', [userId])
+      const priorCompletions = Number(prior.rows[0]?.count ?? 0)
+      const streakInfo = nextStreakDetailed({
         lastDailyDate: user.lastDailyDate,
         streakCurrent: user.streakCurrent,
         istDate: input.istDate,
         won: input.won,
         mode: input.mode,
+        streakFreezes: user.streakFreezes,
       })
+      const streak = streakInfo.streak
       const score = completionScore({
         mistakes: input.mistakes,
         hintsUsed: input.hintsUsed,
@@ -266,10 +427,60 @@ export class PgStore {
       const lastDailyDate = input.mode === 'daily' ? input.istDate : user.lastDailyDate
       const streakCurrent = input.mode === 'daily' ? streak : user.streakCurrent
       const streakBest = Math.max(user.streakBest, streakCurrent)
+      const streakFreezes =
+        input.mode === 'daily' && streakInfo.freezeUsed ? Math.max(0, user.streakFreezes - 1) : user.streakFreezes
+
+      let coins = user.coins
+      let coinsAwarded = 0
+      if (input.mode === 'daily' && input.won) {
+        const winCoins = input.mistakes === 0 ? PERFECT_DAILY_COINS : DAILY_WIN_COINS
+        coins += winCoins
+        coinsAwarded += winCoins
+        await client.query(
+          `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,$3,$4::jsonb)`,
+          [
+            userId,
+            winCoins,
+            input.mistakes === 0 ? 'daily_perfect' : 'daily_win',
+            JSON.stringify({ puzzleId: input.puzzleId, istDate: input.istDate }),
+          ],
+        )
+        if (streak > 0 && streak % 7 === 0) {
+          coins += STREAK_MILESTONE_COINS
+          coinsAwarded += STREAK_MILESTONE_COINS
+          await client.query(
+            `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'streak_milestone',$3::jsonb)`,
+            [userId, STREAK_MILESTONE_COINS, JSON.stringify({ streak })],
+          )
+        }
+      }
+
+      let referralBonusAwarded = 0
+      let referralRewarded = user.referralRewarded
+      if (priorCompletions === 0 && user.referredByUserId && !user.referralRewarded && user.referredByUserId !== userId) {
+        const referrer = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.referredByUserId])
+        if (referrer.rows[0]) {
+          referralRewarded = true
+          referralBonusAwarded = REFERRAL_COINS
+          coins += REFERRAL_COINS
+          coinsAwarded += REFERRAL_COINS
+          await client.query('UPDATE users SET coins = coins + $2 WHERE id = $1', [user.referredByUserId, REFERRAL_COINS])
+          await client.query(
+            `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'referral_bonus',$3::jsonb)`,
+            [userId, REFERRAL_COINS, JSON.stringify({ referrerId: user.referredByUserId })],
+          )
+          await client.query(
+            `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'referral_bonus',$3::jsonb)`,
+            [user.referredByUserId, REFERRAL_COINS, JSON.stringify({ referredUserId: userId })],
+          )
+        }
+      }
+
       const updated = await client.query(
         `UPDATE users SET total_score = total_score + $2, hints_balance = $3, streak_current = $4,
-         streak_best = $5, last_daily_date = $6 WHERE id = $1 RETURNING *`,
-        [userId, score, hintsBalance, streakCurrent, streakBest, lastDailyDate],
+         streak_best = $5, last_daily_date = $6, coins = $7, streak_freezes = $8, referral_rewarded = $9
+         WHERE id = $1 RETURNING *`,
+        [userId, score, hintsBalance, streakCurrent, streakBest, lastDailyDate, coins, streakFreezes, referralRewarded],
       )
 
       const mintedRows = []
@@ -288,10 +499,14 @@ export class PgStore {
       }
 
       await client.query('COMMIT')
+      const ranks = await this.playerRanks(userId, input.istDate)
       return {
-        profile: publicProfile(mapUser(updated.rows[0])),
+        profile: { ...publicProfile(mapUser(updated.rows[0])), ...ranks },
         minted: mintedRows.map((row) => this.toView(row)),
         duplicate: false,
+        referralBonusAwarded,
+        coinsAwarded,
+        ...ranks,
       }
     } catch (error) {
       await client.query('ROLLBACK')
@@ -328,7 +543,7 @@ export class PgStore {
 
   async leaderboard(scope: 'daily' | 'alltime', istDate: string, currentUserId?: string) {
     const result = await this.pool.query(
-      `SELECT u.id, u.username, u.display_name, u.streak_current, u.total_score,
+      `SELECT u.id, u.username, u.display_name, u.streak_current, u.total_score, u.avatar_id,
         COALESCE((
           SELECT SUM(c.score) FROM puzzle_completions c
           WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1
@@ -356,6 +571,7 @@ export class PgStore {
       streak: Number(row.streak_current),
       holoCount: Number(row.holo_count),
       goldCount: Number(row.gold_count),
+      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'palm'),
       userId: String(row.id),
     }))
     const ranked: LeaderboardRow[] = rows.slice(0, 50).map(({ userId: _userId, ...row }) => row)
@@ -363,7 +579,19 @@ export class PgStore {
     return {
       scope,
       rows: ranked,
+      total: rows.length,
       me: meIndex >= 0 ? { rank: meIndex + 1, score: rows[meIndex].score } : null,
+    }
+  }
+
+  async playerRanks(userId: string, istDate: string) {
+    const daily = await this.leaderboard('daily', istDate, userId)
+    const alltime = await this.leaderboard('alltime', istDate, userId)
+    return {
+      dailyRank: daily.me?.rank ?? null,
+      dailyTotal: daily.total,
+      allTimeRank: alltime.me?.rank ?? null,
+      allTimeTotal: alltime.total,
     }
   }
 }
