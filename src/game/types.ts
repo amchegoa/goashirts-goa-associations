@@ -6,7 +6,9 @@ export type PlayMode = 'daily' | 'level'
 
 export type CardRarity = 'common' | 'holo' | 'gold'
 
-export type AppTab = 'play' | 'levels' | 'binder' | 'ranks'
+export type AppTab = 'play' | 'levels' | 'ranks' | 'games'
+
+export type DifficultyGrade = 'Easy' | 'Moderate' | 'Difficult'
 
 export interface Category {
   title: string
@@ -18,6 +20,8 @@ export interface Puzzle {
   id: number
   name: string
   categories: [Category, Category, Category, Category]
+  bucket: string
+  difficulty_grade: DifficultyGrade
 }
 
 export interface SolvedCategory {
@@ -101,7 +105,7 @@ export interface PersistState {
 
 export const MAX_MISTAKES = 4
 export const MAX_SELECTION = 4
-export const PUZZLE_COUNT = 36
+export const PUZZLE_COUNT = 360
 export const MAX_WORD_LENGTH = 16
 export const MAX_WORD_TOKENS = 3
 export const STARTING_HINTS = 3

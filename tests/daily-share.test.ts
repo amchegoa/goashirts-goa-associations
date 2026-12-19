@@ -22,6 +22,7 @@ describe('IST daily puzzle selection', () => {
     const dayOne = new Date('2026-12-19T06:00:00.000Z')
     const dayTwo = new Date('2026-12-20T06:00:00.000Z')
     const dayThirtySeven = new Date('2027-01-24T06:00:00.000Z')
+    const dayThreeSixtyOne = new Date('2027-12-14T06:00:00.000Z')
 
     expect(getISTDateString(dayOne)).toBe(DAILY_EPOCH_IST)
     expect(getDailyPuzzleNumber(dayOne)).toBe(1)
@@ -31,7 +32,10 @@ describe('IST daily puzzle selection', () => {
     expect(getDailyPuzzle(dayTwo).id).toBe(2)
 
     expect(getDailyPuzzleNumber(dayThirtySeven)).toBe(37)
-    expect(getDailyPuzzle(dayThirtySeven).id).toBe(1)
+    expect(getDailyPuzzle(dayThirtySeven).id).toBe(37)
+
+    expect(getDailyPuzzleNumber(dayThreeSixtyOne)).toBe(361)
+    expect(getDailyPuzzle(dayThreeSixtyOne).id).toBe(1)
   })
 })
 

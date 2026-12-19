@@ -12,7 +12,7 @@ import type {
   UserCardRecord,
   UserRecord,
 } from './types.ts'
-import { formatSerial, getCardByCode } from '../src/game/cards.ts'
+import { findCardByCode, formatSerial, getCardByCode } from '../src/game/cards.ts'
 
 function publicProfile(user: UserRecord): PublicProfile {
   return {
@@ -91,6 +91,7 @@ export class MemoryStore {
   }
 
   private mint(user: UserRecord, cardCode: string, rarity: UserCardRecord['rarity'], sourcePuzzleId: number | null) {
+    if (!findCardByCode(cardCode)) return null
     const existing = this.cards.find((card) => card.ownerUserId === user.id && card.cardCode === cardCode)
     if (existing) return null
     const card: UserCardRecord = {

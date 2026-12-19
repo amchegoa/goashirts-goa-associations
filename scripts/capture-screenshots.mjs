@@ -4,26 +4,11 @@ import { mkdir } from 'node:fs/promises'
 const BASE = process.env.PREVIEW_URL ?? 'http://127.0.0.1:3000'
 const OUT = '/opt/cursor/artifacts'
 
-const PUZZLE_2 = [
-  ['HOOMAN', 'AMBADE', 'TONAK', 'CALDINE'],
-  ['MODAK', 'SHEERA', 'PATOLEO', 'DOCE'],
-  ['POHA', 'SANNA', 'UPMA', 'CHAI'],
-  ['KISMUR', 'PAPAD', 'PICKLE', 'SOLKADI'],
-]
-
 async function dismissCoach(page) {
   for (let i = 0; i < 3; i += 1) {
     const next = page.getByRole('button', { name: /Next|Got it/ })
     if (await next.isVisible().catch(() => false)) await next.click()
   }
-}
-
-async function solveGroup(page, words) {
-  for (const word of words) {
-    await page.locator(`[data-word="${word}"]`).click()
-  }
-  await page.getByRole('button', { name: 'Submit' }).click()
-  await page.waitForTimeout(280)
 }
 
 async function main() {
@@ -40,19 +25,17 @@ async function main() {
   await page.reload({ waitUntil: 'networkidle' })
   await dismissCoach(page)
   await page.getByText('Goan Kitchen').waitFor()
-  await page.screenshot({ path: `${OUT}/v2g_iphone_daily_kitchen.png` })
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: `${OUT}/hub_iphone_daily_board.png` })
 
-  await page.evaluate(() => localStorage.clear())
-  await page.reload({ waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Levels' }).click()
-  await page.getByRole('button', { name: /2\. Goan Kitchen/ }).click()
-  await dismissCoach(page)
-  for (const group of PUZZLE_2) await solveGroup(page, group)
-  await page.getByRole('button', { name: 'Tap to open' }).waitFor()
-  await page.getByRole('button', { name: 'Tap to open' }).click()
-  await page.getByRole('button', { name: 'Add to binder' }).waitFor()
-  await page.waitForTimeout(900)
-  await page.screenshot({ path: `${OUT}/v2g_iphone_kitchen_card.png` })
+  await page.getByText('All (360)').waitFor()
+  await page.screenshot({ path: `${OUT}/hub_iphone_levels.png` })
+
+  await page.getByRole('button', { name: 'Games', exact: true }).click()
+  await page.getByText('goashirts Games').waitFor()
+  await page.getByText('Play Today’s Puzzle').waitFor()
+  await page.screenshot({ path: `${OUT}/hub_iphone_games.png` })
 
   await phone.close()
   await browser.close()

@@ -1,4 +1,6 @@
 import { PUZZLES } from './puzzles'
+
+const CARD_PUZZLES = PUZZLES.slice(0, 36)
 import type { CardRarity } from './types'
 
 export type CardSeries = 'Coast' | 'Kitchen' | 'Heritage' | 'Monsoon' | 'Night' | 'Slang' | 'Festival' | 'Gold'
@@ -103,7 +105,7 @@ function cropFor(series: CardSeries, id: number): string {
   return crops[(id - 1) % crops.length]
 }
 
-export const PUZZLE_CARDS: CardDefinition[] = PUZZLES.map((puzzle, index) => {
+export const PUZZLE_CARDS: CardDefinition[] = CARD_PUZZLES.map((puzzle, index) => {
   const seriesKey = seriesForPuzzle(puzzle.id)
   const region = REGION_BY_SERIES[seriesKey]
   const statAValue = 70 + ((puzzle.id * 7) % 26)
@@ -235,8 +237,12 @@ export const GOLD_CARDS: CardDefinition[] = [
 
 export const CARD_CATALOG: CardDefinition[] = [...PUZZLE_CARDS, ...GOLD_CARDS]
 
+export function findCardByCode(cardCode: string): CardDefinition | undefined {
+  return CARD_CATALOG.find((item) => item.cardCode === cardCode)
+}
+
 export function getCardByCode(cardCode: string): CardDefinition {
-  const card = CARD_CATALOG.find((item) => item.cardCode === cardCode)
+  const card = findCardByCode(cardCode)
   if (!card) throw new Error(`Unknown card ${cardCode}`)
   return card
 }
@@ -265,7 +271,7 @@ export function goldMilestonesForProgress(options: {
   if (chapterCleared(13, 24)) earned.push('chapter-2')
   if (chapterCleared(25, 36)) earned.push('chapter-3')
   if (options.streak >= 7) earned.push('streak-7')
-  if (completed.size >= 36) earned.push('all-36')
+  if (chapterCleared(1, 36)) earned.push('all-36')
   return earned
 }
 

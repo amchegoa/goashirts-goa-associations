@@ -3,16 +3,12 @@ import {
   completePuzzle,
   fetchLeaderboard,
   fetchMe,
-  fetchMyCards,
   loginAccount,
   logoutAccount,
   registerAccount,
-  type MintedCard,
   type Profile,
 } from './api'
-import { CollectibleCard } from './components/CollectibleCard'
 import {
-  playCardReveal,
   playHint,
   playSelect,
   playSolve,
@@ -20,9 +16,9 @@ import {
   playWrong,
   unlockAudio,
 } from './game/audio'
-import { CARD_CATALOG, formatSerial, goldMilestonesForProgress, puzzleCardCode, rarityLabel } from './game/cards'
+import { goldMilestonesForProgress, puzzleCardCode } from './game/cards'
 import { burstConfetti } from './game/confetti'
-import { getDailyPuzzle, getDailyPuzzleNumber, getISTDateString } from './game/daily'
+import { getDailyPuzzle, getISTDateString } from './game/daily'
 import {
   applyHint,
   clearFeedback,
@@ -50,13 +46,15 @@ import {
   MAX_MISTAKES,
   PUZZLE_COUNT,
   type AppTab,
-  type CardRarity,
+  type DifficultyGrade,
   type GameState,
   type GuestCard,
   type PlayMode,
   type Puzzle,
 } from './game/types'
 import './index.css'
+
+type LevelFilter = 'all' | DifficultyGrade
 
 function tileClass(word: string): string {
   const tokens = word.split(' ').length
@@ -71,17 +69,23 @@ function starsLabel(stars: number): string {
   return `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`
 }
 
-function goldCardsFromKeys(keys: string[]): string[] {
-  return CARD_CATALOG.filter((card) => card.milestoneKey && keys.includes(card.milestoneKey)).map((card) => card.cardCode)
+function GradePill({ grade }: { grade: DifficultyGrade }) {
+  return <span className={`grade-pill grade-${grade.toLowerCase()}`}>{grade}</span>
 }
 
-function serialOf(card: GuestCard | MintedCard): string {
-  return 'serialLabel' in card && typeof card.serialLabel === 'string' ? card.serialLabel : formatSerial(card.serialNumber)
+function goldCardsFromKeys(keys: string[]): string[] {
+  const codes: Record<string, string> = {
+    'chapter-1': 'GS-GOLD-CH1',
+    'chapter-2': 'GS-GOLD-CH2',
+    'chapter-3': 'GS-GOLD-CH3',
+    'streak-7': 'GS-GOLD-STREAK',
+    'all-36': 'GS-GOLD-001',
+  }
+  return keys.map((key) => codes[key]).filter(Boolean)
 }
 
 export default function App() {
   const today = getISTDateString()
-  const dailyNumber = getDailyPuzzleNumber()
   const dailyPuzzle = useMemo(() => getDailyPuzzle(), [])
 
   const boot = useMemo(() => loadPersist(), [])
@@ -111,35 +115,27 @@ export default function App() {
   const [seenOnboarding, setSeenOnboarding] = useState(boot.seenOnboarding)
   const [coachStep, setCoachStep] = useState(boot.seenOnboarding ? 3 : 0)
   const [showResults, setShowResults] = useState(boot.dailyGame?.status === 'won' || boot.dailyGame?.status === 'lost')
-  const [packOpen, setPackOpen] = useState(false)
-  const [revealCard, setRevealCard] = useState<GuestCard | MintedCard | null>(null)
   const [lastScore, setLastScore] = useState(0)
-  const [lastRarity, setLastRarity] = useState<CardRarity | null>(null)
   const [copied, setCopied] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [googleEnabled, setGoogleEnabled] = useState(false)
-  const [serverCards, setServerCards] = useState<MintedCard[]>([])
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
   const [authError, setAuthError] = useState('')
   const [authForm, setAuthForm] = useState({ email: '', username: '', password: '', displayName: '' })
-  const [binderFilter, setBinderFilter] = useState<'all' | CardRarity>('all')
-  const [inspect, setInspect] = useState<GuestCard | MintedCard | null>(null)
   const [rankScope, setRankScope] = useState<'daily' | 'alltime'>('daily')
   const [ranks, setRanks] = useState<Awaited<ReturnType<typeof fetchLeaderboard>> | null>(null)
   const [flying, setFlying] = useState<string[]>([])
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
 
   const puzzle: Puzzle = mode === 'daily' ? dailyPuzzle : getPuzzleById(levelId)
-  const puzzleNumber = mode === 'daily' ? dailyNumber : levelId
-  const dusk = mode === 'daily' || showResults || Boolean(revealCard)
+  const puzzleNumber = mode === 'daily' ? dailyPuzzle.id : levelId
+  const dusk = mode === 'daily' || showResults
   const remainingMistakes = MAX_MISTAKES - game.mistakes
-  const owned = profile ? serverCards : guestCards
-  const ownerName = profile?.username ?? 'guest'
   const completedWins = Object.entries(levels)
     .filter(([, record]) => record.won)
     .map(([id]) => Number(id))
-  const goldProgress = Math.min(completedWins.length, 12)
-  const packRarity: CardRarity = game.mistakes === 0 ? 'holo' : 'common'
+  const solvedCount = completedWins.length
 
   useEffect(() => {
     const next = {
@@ -167,9 +163,7 @@ export default function App() {
         if (data.profile) {
           setHintsBalance(data.profile.hintsBalance)
           setTotalScore(data.profile.totalScore)
-          return fetchMyCards().then((cards) => setServerCards(cards.cards))
         }
-        return undefined
       })
       .catch(() => undefined)
   }, [])
@@ -211,7 +205,7 @@ export default function App() {
   const mintLocal = (
     current: { guestCards: GuestCard[]; guestSerial: number },
     cardCode: string,
-    rarity: CardRarity,
+    rarity: GuestCard['rarity'],
     sourcePuzzleId: number | null,
   ) => {
     return mintGuestCard({ ...persistRef.current, ...current }, cardCode, rarity, sourcePuzzleId)
@@ -247,27 +241,21 @@ export default function App() {
     } as const
     setGuestLog((current) => [...current, logItem])
 
-    let minted: GuestCard | MintedCard | null = null
     if (profile) {
       try {
         const result = await completePuzzle(logItem)
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
-        const cards = await fetchMyCards()
-        setServerCards(cards.cards)
-        minted = result.minted[0] ?? null
-        if (result.minted[1]) setRevealCard(result.minted[1])
       } catch {
-        minted = null
+        // Keep local progress if the ledger is briefly unavailable.
       }
     } else {
       if (won && next.mistakes === 0) setHintsBalance((value) => value + 1)
-      if (won) {
+      if (won && puzzle.id <= 36) {
         let bag = { guestCards, guestSerial }
         const first = mintLocal(bag, puzzleCardCode(puzzle.id), rarityForWin(next.mistakes), puzzle.id)
         bag = { guestCards: first.state.guestCards, guestSerial: first.state.guestSerial }
-        minted = first.card
         const wins = [...new Set([...completedWins, puzzle.id])]
         for (const code of goldCardsFromKeys(goldMilestonesForProgress({ completedPuzzleIds: wins, streak: nextStats.bestStreak }))) {
           const gold = mintLocal(bag, code, 'gold', null)
@@ -282,14 +270,6 @@ export default function App() {
     if (won) {
       playWin(muted)
       if (confettiRef.current) burstConfetti(confettiRef.current)
-      if (minted) {
-        setLastRarity(minted.rarity)
-        setRevealCard(minted)
-        setPackOpen(false)
-        playCardReveal(muted, minted.rarity)
-      }
-    } else {
-      setLastRarity(null)
     }
   }
 
@@ -313,7 +293,6 @@ export default function App() {
     setTab('play')
     setGame(createGame(nextPuzzle, `level-${id}-${Date.now()}`))
     setShowResults(false)
-    setRevealCard(null)
     recordedRef.current = null
   }
 
@@ -382,18 +361,17 @@ export default function App() {
     streak: displayStats.streak,
     won: game.status === 'won',
     score: lastScore,
-    rarity: lastRarity ? rarityLabel(lastRarity) : undefined,
   })
 
   const shareResult = async () => {
     try {
       const blob = await renderShareCard({
-        title: mode === 'daily' ? `Daily Puzzle #${dailyNumber}` : `Level ${levelId}`,
+        title: mode === 'daily' ? `Daily Puzzle #${dailyPuzzle.id}` : `Level ${levelId}`,
         subtitle: puzzle.name,
         guesses: game.guesses,
         score: lastScore,
         streak: displayStats.streak,
-        rarity: lastRarity ? rarityLabel(lastRarity) : 'No card this round',
+        rarity: game.mistakes === 0 && game.status === 'won' ? 'Perfect board' : 'Solved',
         dusk: mode === 'daily',
       })
       const file = new File([blob], 'goashirts-goa-associations.png', { type: 'image/png' })
@@ -435,15 +413,11 @@ export default function App() {
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
-        const cards = await fetchMyCards()
-        setServerCards(cards.cards)
       } else {
         const result = await loginAccount({ email: authForm.email, password: authForm.password })
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
-        const cards = await fetchMyCards()
-        setServerCards(cards.cards)
       }
       setAuthOpen(false)
     } catch (error) {
@@ -456,16 +430,11 @@ export default function App() {
   const coachCopy = [
     'Tap four tiles that belong together.',
     'Hit Submit. A wrong group costs a shell.',
-    'Stay perfect for a Holo Rare. Mistakes drop you to Common.',
+    'Clear the board with as few mistakes as you can.',
   ][coachStep]
 
-  const ownedByCode = new Map(owned.map((card) => [card.cardCode, card]))
-  const binderCards = CARD_CATALOG.filter((card) => {
-    if (binderFilter === 'all') return true
-    const ownedCard = ownedByCode.get(card.cardCode)
-    if (binderFilter === 'gold') return card.isGoldMilestone && Boolean(ownedCard)
-    return ownedCard?.rarity === binderFilter
-  })
+  const filteredPuzzles = PUZZLES.filter((item) => levelFilter === 'all' || item.difficulty_grade === levelFilter)
+  const playerName = profile ? `@${profile.username}` : '@guest'
 
   return (
     <div
@@ -494,8 +463,11 @@ export default function App() {
           <>
             <section className="meta">
               <div className="meta-copy">
-                <div className="meta-kicker">{mode === 'daily' ? `Daily · Puzzle #${dailyNumber}` : `Level ${levelId} of ${PUZZLE_COUNT}`}</div>
-                <div className="meta-title">{puzzle.name}</div>
+                <div className="meta-kicker">{mode === 'daily' ? `Daily · Puzzle #${dailyPuzzle.id}` : `Level ${levelId} of ${PUZZLE_COUNT}`}</div>
+                <div className="meta-title-row">
+                  <div className="meta-title">{puzzle.name}</div>
+                  <GradePill grade={puzzle.difficulty_grade} />
+                </div>
               </div>
               <div className="mistakes">
                 <span className="mistakes-label">Mistakes left</span>
@@ -546,19 +518,6 @@ export default function App() {
                   })}
                 </div>
               )}
-
-              {game.status === 'playing' && (
-                <div className={`pack-strip rarity-${packRarity}`}>
-                  <div>
-                    <b>{packRarity === 'holo' ? 'Holo Rare pack' : 'Common pack'}</b>
-                    <span>{game.mistakes === 0 ? 'Keep a perfect board for foil.' : 'A mistake locked this pack to Common.'}</span>
-                  </div>
-                  <div className="gold-meter">
-                    <span>Gold {goldProgress}/12</span>
-                    <i style={{ width: `${(goldProgress / 12) * 100}%` }} />
-                  </div>
-                </div>
-              )}
             </section>
 
             {showCoach && (
@@ -597,14 +556,21 @@ export default function App() {
 
         {tab === 'levels' && (
           <section className="panel">
-            <h2>Play Goa</h2>
-            <div className="mode-switch">
-              <button className={mode === 'daily' ? 'active' : ''} type="button" onClick={startDaily}>
-                Daily
-              </button>
-              <button className={mode === 'level' ? 'active' : ''} type="button" onClick={() => startLevel(levelId)}>
-                Levels
-              </button>
+            <div className="panel-head">
+              <h2>Levels</h2>
+              <span className="solved-count">{solvedCount} / {PUZZLE_COUNT} Solved</span>
+            </div>
+            <div className="grade-filters">
+              {([
+                ['all', `All (${PUZZLE_COUNT})`],
+                ['Easy', 'Easy (1–120)'],
+                ['Moderate', 'Moderate (121–250)'],
+                ['Difficult', 'Difficult (251–360)'],
+              ] as const).map(([id, label]) => (
+                <button key={id} className={levelFilter === id ? 'active' : ''} type="button" onClick={() => setLevelFilter(id)}>
+                  {label}
+                </button>
+              ))}
             </div>
             <div className="stats-row">
               <div className="stat"><b>{stats.streak}</b><span>Streak</span></div>
@@ -613,7 +579,7 @@ export default function App() {
               <div className="stat"><b>{totalScore}</b><span>Score</span></div>
             </div>
             <div className="level-list">
-              {PUZZLES.map((item) => {
+              {filteredPuzzles.map((item) => {
                 const record = levels[String(item.id)]
                 return (
                   <button key={item.id} className="level-card" type="button" onClick={() => startLevel(item.id)}>
@@ -624,48 +590,10 @@ export default function App() {
                       </strong>
                       <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : 'Ready to play'}</span>
                     </div>
-                    <div className="badge">{record ? starsLabel(record.stars) : '☆☆☆'}</div>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-        )}
-
-        {tab === 'binder' && (
-          <section className="panel">
-            <h2>Card Binder</h2>
-            <div className="filter-row">
-              {(['all', 'common', 'holo', 'gold'] as const).map((filter) => (
-                <button key={filter} className={binderFilter === filter ? 'active' : ''} type="button" onClick={() => setBinderFilter(filter)}>
-                  {filter === 'all' ? 'All' : filter === 'holo' ? 'Holo' : filter[0].toUpperCase() + filter.slice(1)}
-                </button>
-              ))}
-            </div>
-            <div className="binder-grid">
-              {binderCards.map((card) => {
-                const ownedCard = ownedByCode.get(card.cardCode)
-                return (
-                  <button
-                    key={card.cardCode}
-                    className="binder-slot"
-                    type="button"
-                    onClick={() => ownedCard && setInspect(ownedCard)}
-                  >
-                    <CollectibleCard
-                      compact
-                      interactive={false}
-                      card={
-                        ownedCard
-                          ? {
-                              cardCode: ownedCard.cardCode,
-                              rarity: ownedCard.rarity,
-                              serialLabel: serialOf(ownedCard),
-                              owner: ownerName,
-                            }
-                          : { cardCode: card.cardCode, rarity: 'common', mystery: binderFilter === 'all' }
-                      }
-                    />
+                    <div className="level-side">
+                      <GradePill grade={item.difficulty_grade} />
+                      <div className="badge">{record ? starsLabel(record.stars) : '☆☆☆'}</div>
+                    </div>
                   </button>
                 )
               })}
@@ -697,7 +625,7 @@ export default function App() {
                   <div>
                     <strong>@{row.username}</strong>
                     <span>
-                      {row.score} pts · streak {row.streak} · Holo {row.holoCount} · Gold {row.goldCount}
+                      {row.score} pts · streak {row.streak}
                     </span>
                   </div>
                 </div>
@@ -706,14 +634,67 @@ export default function App() {
           </section>
         )}
 
+        {tab === 'games' && (
+          <section className="panel games-hub">
+            <h2>goashirts Games</h2>
+            <div className="hub-player">
+              <strong>{playerName}</strong>
+              <div className="stats-row">
+                <div className="stat"><b>{totalScore}</b><span>Total Score</span></div>
+                <div className="stat"><b>{stats.streak}</b><span>Daily Streak</span></div>
+                <div className="stat"><b>{solvedCount}</b><span>Solved</span></div>
+              </div>
+            </div>
+
+            <article className="game-card live">
+              <div className="game-card-kicker">Live now</div>
+              <h3>Goa Word Associations</h3>
+              <p>{dailyPuzzle.name}</p>
+              <div className="game-card-meta">
+                <GradePill grade={dailyPuzzle.difficulty_grade} />
+                <span>{solvedCount} / {PUZZLE_COUNT}</span>
+              </div>
+              <button className="primary-btn" type="button" onClick={startDaily}>
+                Play Today’s Puzzle
+              </button>
+            </article>
+
+            <article className="game-card soon">
+              <div className="game-card-kicker">Coming soon</div>
+              <h3>Goa Daily Crossword</h3>
+              <p>Bite-sized 5×5 & 7×7 Goan mini crosswords</p>
+            </article>
+            <article className="game-card soon">
+              <div className="game-card-kicker">Coming soon</div>
+              <h3>Goa Word Trip</h3>
+              <p>Swipe letters across Goan coastal stages</p>
+            </article>
+            <article className="game-card soon">
+              <div className="game-card-kicker">Coming soon</div>
+              <h3>Goa Futsal</h3>
+              <p>Quick 60-second village turf arcade</p>
+            </article>
+
+            <article className="install-card">
+              <h3>Install on Home Screen</h3>
+              <p>iPhone: tap Share, then Add to Home Screen. Android: open the browser menu and tap Install app. One tap later opens today’s puzzle.</p>
+            </article>
+          </section>
+        )}
+
         <nav className="tabbar">
           {([
             ['play', 'Play'],
             ['levels', 'Levels'],
-            ['binder', 'Binder'],
             ['ranks', 'Ranks'],
+            ['games', 'Games'],
           ] as const).map(([id, label]) => (
-            <button key={id} className={tab === id ? 'active' : ''} type="button" onClick={() => setTab(id)}>
+            <button
+              key={id}
+              className={tab === id ? 'active' : ''}
+              type="button"
+              onClick={() => (id === 'play' ? startDaily() : setTab(id))}
+            >
               {label}
             </button>
           ))}
@@ -727,7 +708,7 @@ export default function App() {
         <div className="overlay" onClick={() => setAuthOpen(false)}>
           <div className="modal" onClick={(event) => event.stopPropagation()}>
             <h2>{authMode === 'register' ? 'Create account' : 'Welcome back'}</h2>
-            <p>Keep your serialized cards on the ledger. Guests can still play Puzzle #1.</p>
+            <p>Save your streak, score, and solved boards. Guests can still play today’s puzzle.</p>
             <div className="auth-form">
               <input placeholder="Email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} />
               {authMode === 'register' && (
@@ -753,42 +734,15 @@ export default function App() {
         </div>
       )}
 
-      {revealCard && showResults && game.status === 'won' && (
-        <div className="overlay pack-overlay">
-          <div className="pack-stage">
-            {!packOpen ? (
-              <button className="pack" type="button" onClick={() => setPackOpen(true)}>
-                <span>goashirts</span>
-                <b>Goa Pack</b>
-                <em>Tap to open</em>
-              </button>
-            ) : (
-              <div className="flip-in">
-                <CollectibleCard
-                  card={{
-                    cardCode: revealCard.cardCode,
-                    rarity: revealCard.rarity,
-                    serialLabel: serialOf(revealCard),
-                    mintedAt: revealCard.mintedAt,
-                    owner: ownerName,
-                  }}
-                />
-                <button className="primary-btn" type="button" onClick={() => setRevealCard(null)}>
-                  Add to binder
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showResults && game.status !== 'playing' && !revealCard && (
+      {showResults && game.status !== 'playing' && (
         <div className="overlay">
           <div className="modal">
             <h2>{resultTitle(game.mistakes, game.status === 'won')}</h2>
+            {game.status === 'won' && game.mistakes === 0 && <div className="star-badge">★★★ Perfect board</div>}
             <p>
-              {mode === 'daily' ? `Daily Puzzle #${dailyNumber}` : `Level ${levelId}`} · {puzzle.name} · {lastScore} pts
+              {mode === 'daily' ? `Daily Puzzle #${dailyPuzzle.id}` : `Level ${levelId}`} · {puzzle.name} · {lastScore} pts
             </p>
+            <p className="result-streak">Streak {displayStats.streak}</p>
             <div className="share-grid" aria-label="Guess grid">
               {game.guesses.map((guess, index) => (
                 <div className="share-row" key={`${guess.words.join('-')}-${index}`}>
@@ -800,38 +754,15 @@ export default function App() {
             </div>
             <div className="modal-actions">
               <button className="primary-btn" type="button" onClick={() => void shareResult()}>
-                Share card / WhatsApp
+                Share / WhatsApp
               </button>
               <button className="ghost-btn" type="button" onClick={() => startLevel(nextLevelId)}>
-                Play Next Level
+                Next Puzzle
               </button>
               <button className="ghost-btn" type="button" onClick={() => setShowResults(false)}>
                 See the board
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {inspect && (
-        <div className="overlay inspect" onClick={() => setInspect(null)}>
-          <div className="inspect-stage" onClick={(event) => event.stopPropagation()}>
-            <CollectibleCard
-              card={{
-                cardCode: inspect.cardCode,
-                rarity: inspect.rarity,
-                serialLabel: serialOf(inspect),
-                mintedAt: inspect.mintedAt,
-                owner: ownerName,
-              }}
-            />
-            <div className="ledger-badge">Trade Ready · Recorded on Ledger</div>
-            <p>
-              {serialOf(inspect)} · Minted {inspect.mintedAt.slice(0, 10)} · @{ownerName}
-            </p>
-            <button className="ghost-btn" type="button" onClick={() => setInspect(null)}>
-              Close
-            </button>
           </div>
         </div>
       )}

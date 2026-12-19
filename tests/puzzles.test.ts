@@ -3,14 +3,22 @@ import { puzzleBankIssues } from '../src/game/integrity'
 import { PUZZLES } from '../src/game/puzzles'
 import { MAX_WORD_LENGTH, MAX_WORD_TOKENS, PUZZLE_COUNT } from '../src/game/types'
 
-const WORD_PATTERN = /^[A-Z]+(?: [A-Z]+)*$/
+const WORD_PATTERN = /^[A-Z0-9]+(?: [A-Z0-9]+)*$/
+const FORBIDDEN = new Set(['KANKON', 'ROZ OMELETTE'])
 
-describe('handcrafted Goa puzzles', () => {
-  it('ships exactly 36 puzzles with sequential ids', () => {
+describe('360 Goa daily puzzles', () => {
+  it('ships exactly 360 puzzles with sequential ids and Easy/Moderate/Difficult counts', () => {
     expect(PUZZLES).toHaveLength(PUZZLE_COUNT)
+    expect(PUZZLE_COUNT).toBe(360)
     expect(PUZZLES.map((puzzle) => puzzle.id)).toEqual(
       Array.from({ length: PUZZLE_COUNT }, (_, index) => index + 1),
     )
+    expect(PUZZLES.filter((puzzle) => puzzle.difficulty_grade === 'Easy')).toHaveLength(120)
+    expect(PUZZLES.filter((puzzle) => puzzle.difficulty_grade === 'Moderate')).toHaveLength(130)
+    expect(PUZZLES.filter((puzzle) => puzzle.difficulty_grade === 'Difficult')).toHaveLength(110)
+    expect(PUZZLES.slice(0, 120).every((puzzle) => puzzle.difficulty_grade === 'Easy')).toBe(true)
+    expect(PUZZLES.slice(120, 250).every((puzzle) => puzzle.difficulty_grade === 'Moderate')).toBe(true)
+    expect(PUZZLES.slice(250).every((puzzle) => puzzle.difficulty_grade === 'Difficult')).toBe(true)
   })
 
   it('gives every puzzle 4 categories of 4 unique, well-fitted words', () => {
@@ -42,14 +50,15 @@ describe('handcrafted Goa puzzles', () => {
         expect(word.length).toBeGreaterThanOrEqual(2)
         expect(word.length).toBeLessThanOrEqual(MAX_WORD_LENGTH)
         expect(word.split(' ').length).toBeLessThanOrEqual(MAX_WORD_TOKENS)
-        expect(word).not.toBe('KANKON')
-        expect(word).not.toBe('ROZ OMELETTE')
+        expect(FORBIDDEN.has(word)).toBe(false)
       }
     }
   })
 
-  it('keeps the bank free of duplicate categories, overlapping tiles, and KANKON', () => {
+  it('keeps the bank free of duplicate categories, within-puzzle duplicates, and forbidden words', () => {
     expect(puzzleBankIssues(PUZZLES)).toEqual([])
+    const titles = PUZZLES.flatMap((puzzle) => puzzle.categories.map((category) => category.title))
+    expect(new Set(titles).size).toBe(titles.length)
     const corpus = new Set(PUZZLES.flatMap((puzzle) => puzzle.categories.flatMap((category) => [...category.words])))
     expect(corpus.has('KAKON') || corpus.has('KAKAN')).toBe(true)
     expect(corpus.has('KANKON')).toBe(false)
@@ -59,6 +68,7 @@ describe('handcrafted Goa puzzles', () => {
     const opener = PUZZLES[0]
     expect(PUZZLES[1].name).toBe('Goan Kitchen')
     expect(opener.name).toBe('Welcome to Goa')
+    expect(opener.difficulty_grade).toBe('Easy')
     expect(opener.categories.map((category) => category.title)).toEqual([
       'North Shore',
       'Goan Plate',

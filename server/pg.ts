@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import pg from 'pg'
-import { CARD_CATALOG, formatSerial, getCardByCode } from '../src/game/cards.ts'
+import { CARD_CATALOG, findCardByCode, formatSerial, getCardByCode } from '../src/game/cards.ts'
 import { STARTING_HINTS } from '../src/game/types.ts'
 import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreak, puzzleCardFor, starsFor } from './logic.ts'
 import type { CompleteInput, LeaderboardRow, MintedCardView, PublicProfile, UserRecord } from './types.ts'
@@ -207,6 +207,7 @@ export class PgStore {
       'SELECT id FROM user_cards WHERE owner_user_id = $1 AND card_code = $2',
       [userId, cardCode],
     )
+    if (!findCardByCode(cardCode)) return null
     if (existing.rows[0]) return null
     const id = randomUUID()
     const inserted = await client.query(
