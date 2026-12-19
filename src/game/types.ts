@@ -4,6 +4,10 @@ export type GameStatus = 'playing' | 'won' | 'lost'
 
 export type PlayMode = 'daily' | 'level'
 
+export type CardRarity = 'common' | 'holo' | 'gold'
+
+export type AppTab = 'play' | 'levels' | 'binder' | 'ranks'
+
 export interface Category {
   title: string
   difficulty: Difficulty
@@ -61,6 +65,24 @@ export interface LevelRecord {
   mistakes: number
   hints: number
   stars: number
+  score: number
+}
+
+export interface GuestCard {
+  serialNumber: number
+  cardCode: string
+  rarity: CardRarity
+  mintedAt: string
+  sourcePuzzleId: number | null
+}
+
+export interface GuestCompletion {
+  puzzleId: number
+  mode: 'daily' | 'archive'
+  istDate: string
+  mistakes: number
+  hintsUsed: number
+  won: boolean
 }
 
 export interface PersistState {
@@ -69,14 +91,20 @@ export interface PersistState {
   dailyDate: string | null
   dailyGame: GameState | null
   levels: Record<string, LevelRecord>
-  seenHowTo: boolean
+  seenOnboarding: boolean
+  hintsBalance: number
+  totalScore: number
+  guestCards: GuestCard[]
+  guestSerial: number
+  guestLog: GuestCompletion[]
 }
 
 export const MAX_MISTAKES = 4
 export const MAX_SELECTION = 4
-export const PUZZLE_COUNT = 30
+export const PUZZLE_COUNT = 36
 export const MAX_WORD_LENGTH = 16
 export const MAX_WORD_TOKENS = 3
+export const STARTING_HINTS = 3
 
 export const TIER_COLORS: Record<Difficulty, string> = {
   1: '#F6D365',
@@ -90,11 +118,4 @@ export const TIER_EMOJI: Record<Difficulty, string> = {
   2: '🟩',
   3: '🟧',
   4: '🟦',
-}
-
-export const TIER_LABEL: Record<Difficulty, string> = {
-  1: 'Straightforward',
-  2: 'Local Vibe',
-  3: 'Tricky',
-  4: 'Proper Goan',
 }

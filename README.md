@@ -1,26 +1,33 @@
 # goashirts · Goa Associations
 
-A mobile-first word-association puzzle inspired by Connections, built around Goan food, beaches, Konkani, and local red herrings.
+A mobile-first Goa word-association puzzle with serialized collectible cards, accounts, a card binder, and daily plus all-time leaderboards.
 
 ## Play
 
-- **Daily Goa Puzzle** follows the `Asia/Kolkata` calendar.
-- **Levels** opens 30 handcrafted boards you can binge in one sitting.
-- Progress, streak, and mute live in `localStorage`.
+- Guests can jump straight into Puzzle #1 or the Daily Puzzle.
+- Daily puzzles follow the `Asia/Kolkata` calendar.
+- 36 archive boards cover beaches, kitchens, festivals, Konkani, hinterlands, and goashirts tees.
+- Wins mint Common or Holo Rare cards. Chapter clears, a 7-day streak, and all 36 boards mint Gold Cards.
 
-## Develop
+## Full-stack
 
 ```bash
 npm install
 npm test
-npm run dev
-```
-
-## Production
-
-```bash
 npm run build
-npm run preview
+npm start
 ```
 
-The static site is written to `dist/` and can be hosted anywhere.
+`npm start` serves the API and the built frontend on `PORT` (default 3000).
+
+Set `DATABASE_URL` or `NEON_DATABASE_URL` for Neon Postgres. Without a database URL, the server uses an in-memory store. Set `SESSION_SECRET` in production.
+
+Optional later: `GOOGLE_CLIENT_ID` shows the Google sign-in hook.
+
+## Render
+
+Create one Web Service:
+
+- Build: `npm install && npm run build`
+- Start: `npm start`
+- Env: `DATABASE_URL`, `SESSION_SECRET`

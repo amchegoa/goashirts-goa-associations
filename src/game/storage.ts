@@ -1,6 +1,7 @@
-import type { DailyStats, GameState, LevelRecord, PersistState } from './types'
+import type { DailyStats, GuestCard, LevelRecord, PersistState } from './types'
+import { STARTING_HINTS } from './types'
 
-const STORAGE_KEY = 'goashirts-goa-associations-v1'
+const STORAGE_KEY = 'goashirts-goa-associations-v2'
 
 export const EMPTY_STATS: DailyStats = {
   gamesPlayed: 0,
@@ -18,7 +19,12 @@ export function defaultPersist(): PersistState {
     dailyDate: null,
     dailyGame: null,
     levels: {},
-    seenHowTo: false,
+    seenOnboarding: false,
+    hintsBalance: STARTING_HINTS,
+    totalScore: 0,
+    guestCards: [],
+    guestSerial: 1,
+    guestLog: [],
   }
 }
 
@@ -32,6 +38,8 @@ export function loadPersist(): PersistState {
       ...parsed,
       dailyStats: { ...EMPTY_STATS, ...parsed.dailyStats },
       levels: parsed.levels ?? {},
+      guestCards: parsed.guestCards ?? [],
+      guestLog: parsed.guestLog ?? [],
     }
   } catch {
     return defaultPersist()
@@ -42,27 +50,14 @@ export function savePersist(state: PersistState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
 }
 
-export function recordDailyResult(
-  stats: DailyStats,
-  today: string,
-  won: boolean,
-): DailyStats {
-  if (stats.lastCompletedDate === today) {
-    return stats
-  }
-
+export function recordDailyResult(stats: DailyStats, today: string, won: boolean): DailyStats {
+  if (stats.lastCompletedDate === today) return stats
   const gamesPlayed = stats.gamesPlayed + 1
   if (!won) {
-    return {
-      ...stats,
-      gamesPlayed,
-      streak: 0,
-      lastCompletedDate: today,
-    }
+    return { ...stats, gamesPlayed, streak: 0, lastCompletedDate: today }
   }
-
-  const continued = stats.lastWinDate === getYesterdayISTFromDate(today)
-  const streak = continued ? stats.streak + 1 : 1
+  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+  const streak = stats.lastWinDate === yesterday ? stats.streak + 1 : 1
   return {
     gamesPlayed,
     wins: stats.wins + 1,
@@ -73,11 +68,6 @@ export function recordDailyResult(
   }
 }
 
-function getYesterdayISTFromDate(today: string): string {
-  const utc = Date.parse(`${today}T00:00:00Z`) - 86_400_000
-  return new Date(utc).toISOString().slice(0, 10)
-}
-
 export function recordLevelResult(
   levels: Record<string, LevelRecord>,
   puzzleId: number,
@@ -85,26 +75,50 @@ export function recordLevelResult(
   mistakes: number,
   hints: number,
   stars: number,
+  score: number,
 ): Record<string, LevelRecord> {
   const key = String(puzzleId)
   const previous = levels[key]
-  const next: LevelRecord = {
-    completed: true,
-    won: previous?.won || won,
-    mistakes: previous?.won ? Math.min(previous.mistakes, mistakes) : mistakes,
-    hints: previous ? Math.min(previous.hints, hints) : hints,
-    stars: Math.max(previous?.stars ?? 0, stars),
+  return {
+    ...levels,
+    [key]: {
+      completed: true,
+      won: previous?.won || won,
+      mistakes: previous?.won ? Math.min(previous.mistakes, mistakes) : mistakes,
+      hints: previous ? Math.min(previous.hints, hints) : hints,
+      stars: Math.max(previous?.stars ?? 0, stars),
+      score: Math.max(previous?.score ?? 0, score),
+    },
   }
-  return { ...levels, [key]: next }
+}
+
+export function mintGuestCard(
+  state: PersistState,
+  cardCode: string,
+  rarity: GuestCard['rarity'],
+  sourcePuzzleId: number | null,
+): { state: PersistState; card: GuestCard | null } {
+  if (state.guestCards.some((card) => card.cardCode === cardCode)) {
+    return { state, card: null }
+  }
+  const card: GuestCard = {
+    serialNumber: state.guestSerial,
+    cardCode,
+    rarity,
+    mintedAt: new Date().toISOString(),
+    sourcePuzzleId,
+  }
+  return {
+    card,
+    state: {
+      ...state,
+      guestSerial: state.guestSerial + 1,
+      guestCards: [...state.guestCards, card],
+    },
+  }
 }
 
 export function winPercent(stats: DailyStats): number {
   if (stats.gamesPlayed === 0) return 0
   return Math.round((stats.wins / stats.gamesPlayed) * 100)
-}
-
-export function isGameState(value: unknown): value is GameState {
-  if (!value || typeof value !== 'object') return false
-  const game = value as GameState
-  return Array.isArray(game.remaining) && typeof game.puzzleId === 'number'
 }

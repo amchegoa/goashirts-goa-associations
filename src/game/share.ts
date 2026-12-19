@@ -12,6 +12,8 @@ export function buildShareText(options: {
   guesses: GuessRow[]
   streak: number
   won: boolean
+  score?: number
+  rarity?: string
 }): string {
   const heading =
     options.mode === 'daily'
@@ -19,12 +21,18 @@ export function buildShareText(options: {
       : `goashirts · Goa Associations Level ${options.puzzleNumber}`
 
   const grid = formatGuessGrid(options.guesses)
+  const extras = [
+    options.score != null ? `Score: ${options.score}` : null,
+    options.rarity ? `Card: ${options.rarity}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const streakLine =
     options.mode === 'daily'
       ? `Streak: ${options.streak}${options.won && options.streak > 0 ? ' 🔥' : ''} · goashirts.com`
       : `goashirts.com`
 
-  return [heading, grid, streakLine].filter(Boolean).join('\n')
+  return [heading, grid, extras, streakLine].filter(Boolean).join('\n')
 }
 
 export function resultTitle(mistakes: number, won: boolean): string {

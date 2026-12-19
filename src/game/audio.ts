@@ -4,7 +4,9 @@ let unlocked = false
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   if (!context) {
-    const Ctor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    const Ctor =
+      window.AudioContext ||
+      (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return null
     context = new Ctor()
   }
@@ -14,26 +16,17 @@ function getContext(): AudioContext | null {
 export async function unlockAudio(): Promise<void> {
   const ctx = getContext()
   if (!ctx) return
-  if (ctx.state === 'suspended') {
-    await ctx.resume()
-  }
+  if (ctx.state === 'suspended') await ctx.resume()
   unlocked = true
 }
 
-function tone(
-  ctx: AudioContext,
-  frequency: number,
-  start: number,
-  duration: number,
-  type: OscillatorType,
-  gainValue: number,
-): void {
+function pluck(ctx: AudioContext, frequency: number, start: number, duration: number, gainValue: number, type: OscillatorType = 'triangle') {
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
   osc.type = type
   osc.frequency.setValueAtTime(frequency, start)
   gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(gainValue, start + 0.012)
+  gain.gain.exponentialRampToValueAtTime(gainValue, start + 0.01)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
   osc.connect(gain)
   gain.connect(ctx.destination)
@@ -51,43 +44,50 @@ function withAudio(muted: boolean, play: (ctx: AudioContext) => void): void {
 export function playSelect(muted: boolean, selected: boolean): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    tone(ctx, selected ? 523.25 : 392.0, now, 0.09, 'triangle', 0.07)
-    tone(ctx, selected ? 784.0 : 587.33, now + 0.03, 0.08, 'sine', 0.04)
+    pluck(ctx, selected ? 392 : 330, now, 0.08, 0.07, 'triangle')
+    pluck(ctx, selected ? 523.25 : 392, now + 0.02, 0.07, 0.03, 'sine')
   })
 }
 
 export function playSolve(muted: boolean): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    tone(ctx, 392.0, now, 0.16, 'triangle', 0.07)
-    tone(ctx, 493.88, now + 0.08, 0.16, 'triangle', 0.07)
-    tone(ctx, 587.33, now + 0.16, 0.22, 'sine', 0.08)
+    ;[329.63, 392.0, 493.88, 587.33].forEach((note, index) => {
+      pluck(ctx, note, now + index * 0.07, 0.22, 0.06, 'triangle')
+    })
   })
 }
 
 export function playWrong(muted: boolean): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    tone(ctx, 140, now, 0.16, 'sine', 0.09)
-    tone(ctx, 98, now + 0.04, 0.18, 'triangle', 0.05)
+    pluck(ctx, 146.83, now, 0.16, 0.08, 'sine')
+    pluck(ctx, 110, now + 0.04, 0.18, 0.05, 'triangle')
   })
 }
 
 export function playWin(muted: boolean): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    const notes = [523.25, 659.25, 783.99, 1046.5]
-    notes.forEach((note, index) => {
-      tone(ctx, note, now + index * 0.09, 0.22, 'triangle', 0.07)
-      tone(ctx, note * 2, now + index * 0.09, 0.16, 'sine', 0.025)
+    ;[392, 493.88, 587.33, 783.99].forEach((note, index) => {
+      pluck(ctx, note, now + index * 0.09, 0.24, 0.06, 'triangle')
     })
   })
 }
 
 export function playHint(muted: boolean): void {
   withAudio(muted, (ctx) => {
+    pluck(ctx, 659.25, ctx.currentTime, 0.12, 0.05, 'sine')
+  })
+}
+
+export function playCardReveal(muted: boolean, rarity: 'common' | 'holo' | 'gold'): void {
+  withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    tone(ctx, 659.25, now, 0.12, 'sine', 0.05)
-    tone(ctx, 880.0, now + 0.08, 0.14, 'triangle', 0.04)
+    const notes = rarity === 'gold' ? [523.25, 659.25, 783.99, 1046.5] : rarity === 'holo' ? [587.33, 739.99, 880] : [440, 554.37]
+    notes.forEach((note, index) => {
+      pluck(ctx, note, now + index * 0.08, 0.28, 0.05, 'sine')
+      pluck(ctx, note * 2, now + index * 0.08, 0.18, 0.02, 'triangle')
+    })
   })
 }

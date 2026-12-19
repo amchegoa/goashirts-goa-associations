@@ -50,7 +50,7 @@ describe('game engine', () => {
     game = selectWords(game, beaches)
     game = submitGuess(puzzle, game)
     expect(game.solved).toHaveLength(1)
-    expect(game.solved[0].title).toBe('Goa Beaches')
+    expect(game.solved[0].title).toBe('North Shore')
     expect(game.remaining).toHaveLength(12)
     expect(game.mistakes).toBe(0)
     expect(game.guesses[0].correct).toBe(true)
@@ -87,7 +87,7 @@ describe('game engine', () => {
     let game = createGame(puzzle, 'hint')
     game = applyHint(puzzle, game)
     expect(game.hintLevel).toBe(1)
-    expect(game.hintTitle).toBe('Goa Beaches')
+    expect(game.hintTitle).toBe('North Shore')
     expect(game.hintWords).toEqual([])
     expect(game.hintsUsed).toBe(1)
 

@@ -1,0 +1,179 @@
+import { PUZZLES } from './puzzles'
+import type { CardRarity } from './types'
+
+export interface CardDefinition {
+  cardCode: string
+  cardNumber: number
+  name: string
+  region: string
+  series: string
+  statALabel: string
+  statAValue: number
+  statBLabel: string
+  statBValue: number
+  flavorText: string
+  artTheme: 'day' | 'dusk'
+  goashirtsUrl: string | null
+  isGoldMilestone: boolean
+  milestoneKey: string | null
+}
+
+const REGIONS = ['North Goa', 'South Goa', 'Saraswat', 'Heritage', 'Shack Life', 'goashirts Edition'] as const
+
+const FLAVORS = [
+  'Packed for the ferry, opened before the tide turns.',
+  'A little susegad, a little spice, fully Goa.',
+  'Minted after one more round at the shack.',
+  'Keep it in the binder. Wear the vibe later.',
+  'From temple bells to beach lights, this one travels.',
+  'Trade-ready, sun-warmed, and slightly sandy.',
+]
+
+function regionForPuzzle(id: number): string {
+  return REGIONS[(id - 1) % REGIONS.length]
+}
+
+export const PUZZLE_CARDS: CardDefinition[] = PUZZLES.map((puzzle, index) => {
+  const region = regionForPuzzle(puzzle.id)
+  return {
+    cardCode: `GS-P${String(puzzle.id).padStart(2, '0')}`,
+    cardNumber: puzzle.id,
+    name: puzzle.name,
+    region,
+    series: 'Goa Associations',
+    statALabel: 'SUSEGAD',
+    statAValue: 70 + ((puzzle.id * 7) % 26),
+    statBLabel: index % 2 === 0 ? 'SPICE' : 'TIDE',
+    statBValue: 62 + ((puzzle.id * 5) % 31),
+    flavorText: FLAVORS[index % FLAVORS.length],
+    artTheme: puzzle.id % 2 === 0 ? 'day' : 'dusk',
+    goashirtsUrl: region === 'goashirts Edition' ? 'https://goashirts.com' : null,
+    isGoldMilestone: false,
+    milestoneKey: null,
+  }
+})
+
+export const GOLD_CARDS: CardDefinition[] = [
+  {
+    cardCode: 'GS-GOLD-CH1',
+    cardNumber: 101,
+    name: 'North Chapter Gold',
+    region: 'North Goa',
+    series: 'Chapter Gold',
+    statALabel: 'SUSEGAD',
+    statAValue: 96,
+    statBLabel: 'SPICE',
+    statBValue: 88,
+    flavorText: 'Twelve boards cleared. The first gold crown is yours.',
+    artTheme: 'dusk',
+    goashirtsUrl: null,
+    isGoldMilestone: true,
+    milestoneKey: 'chapter-1',
+  },
+  {
+    cardCode: 'GS-GOLD-CH2',
+    cardNumber: 102,
+    name: 'Heartland Chapter Gold',
+    region: 'Saraswat',
+    series: 'Chapter Gold',
+    statALabel: 'SUSEGAD',
+    statAValue: 94,
+    statBLabel: 'SPICE',
+    statBValue: 91,
+    flavorText: 'Temples, kitchens, and river roads, all in gold.',
+    artTheme: 'day',
+    goashirtsUrl: null,
+    isGoldMilestone: true,
+    milestoneKey: 'chapter-2',
+  },
+  {
+    cardCode: 'GS-GOLD-CH3',
+    cardNumber: 103,
+    name: 'South Chapter Gold',
+    region: 'South Goa',
+    series: 'Chapter Gold',
+    statALabel: 'SUSEGAD',
+    statAValue: 97,
+    statBLabel: 'TIDE',
+    statBValue: 93,
+    flavorText: 'The last twelve beaches signed this one in gold.',
+    artTheme: 'dusk',
+    goashirtsUrl: null,
+    isGoldMilestone: true,
+    milestoneKey: 'chapter-3',
+  },
+  {
+    cardCode: 'GS-GOLD-STREAK',
+    cardNumber: 104,
+    name: 'Susegad Legend',
+    region: 'Shack Life',
+    series: 'Streak Gold',
+    statALabel: 'SUSEGAD',
+    statAValue: 99,
+    statBLabel: 'STREAK',
+    statBValue: 7,
+    flavorText: 'Seven daily sunsets. The legend stays unhurried.',
+    artTheme: 'dusk',
+    goashirtsUrl: null,
+    isGoldMilestone: true,
+    milestoneKey: 'streak-7',
+  },
+  {
+    cardCode: 'GS-GOLD-001',
+    cardNumber: 1,
+    name: 'Goa Grandmaster',
+    region: 'goashirts Edition',
+    series: 'Grandmaster',
+    statALabel: 'SUSEGAD',
+    statAValue: 100,
+    statBLabel: 'SPICE',
+    statBValue: 100,
+    flavorText: 'All 36 boards. Wear this vibe to goashirts.com.',
+    artTheme: 'dusk',
+    goashirtsUrl: 'https://goashirts.com',
+    isGoldMilestone: true,
+    milestoneKey: 'all-36',
+  },
+]
+
+export const CARD_CATALOG: CardDefinition[] = [...PUZZLE_CARDS, ...GOLD_CARDS]
+
+export function getCardByCode(cardCode: string): CardDefinition {
+  const card = CARD_CATALOG.find((item) => item.cardCode === cardCode)
+  if (!card) throw new Error(`Unknown card ${cardCode}`)
+  return card
+}
+
+export function puzzleCardCode(puzzleId: number): string {
+  return `GS-P${String(puzzleId).padStart(2, '0')}`
+}
+
+export function formatSerial(serial: number): string {
+  return `GS-${String(serial).padStart(6, '0')}`
+}
+
+export function goldMilestonesForProgress(options: {
+  completedPuzzleIds: number[]
+  streak: number
+}): string[] {
+  const completed = new Set(options.completedPuzzleIds)
+  const earned: string[] = []
+  const chapterCleared = (start: number, end: number) => {
+    for (let id = start; id <= end; id += 1) {
+      if (!completed.has(id)) return false
+    }
+    return true
+  }
+  if (chapterCleared(1, 12)) earned.push('chapter-1')
+  if (chapterCleared(13, 24)) earned.push('chapter-2')
+  if (chapterCleared(25, 36)) earned.push('chapter-3')
+  if (options.streak >= 7) earned.push('streak-7')
+  if (completed.size >= 36) earned.push('all-36')
+  return earned
+}
+
+export function rarityLabel(rarity: CardRarity): string {
+  if (rarity === 'gold') return 'Gold Card'
+  if (rarity === 'holo') return 'Holo Rare'
+  return 'Common'
+}

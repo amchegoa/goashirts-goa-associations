@@ -1,20 +1,20 @@
 import { chromium, devices } from 'playwright'
 import { mkdir } from 'node:fs/promises'
 
-const BASE = process.env.PREVIEW_URL ?? 'http://127.0.0.1:4173'
+const BASE = process.env.PREVIEW_URL ?? 'http://127.0.0.1:3000'
 const OUT = '/opt/cursor/artifacts'
 
 const PUZZLE_1 = {
-  beaches: ['PALOLEM', 'ANJUNA', 'CALANGUTE', 'MORJIM'],
-  food: ['FISH THALI', 'SOLKADI', 'KHATKHATE', 'BHAJI PAV'],
-  festivals: ['SHIGMO', 'NARKASUR', 'SAO JOAO', 'CARNAVAL'],
+  beaches: ['MORJIM', 'ASHWEM', 'MANDREM', 'ARAMBOL'],
+  food: ['FISH THALI', 'SOLKADI', 'KHATKHATE', 'POEE'],
+  festivals: ['SHIGMO', 'NARKASUR', 'CHAVATH', 'SAO JOAO'],
   everyday: ['SUSEGAD', 'SCOOTER', 'PAACH MINTAN', 'SHACK'],
 }
 
-async function dismissHowTo(page) {
-  const play = page.getByRole('button', { name: "Let's play" })
-  if (await play.isVisible().catch(() => false)) {
-    await play.click()
+async function dismissCoach(page) {
+  for (let i = 0; i < 3; i += 1) {
+    const next = page.getByRole('button', { name: /Next|Got it/ })
+    if (await next.isVisible().catch(() => false)) await next.click()
   }
 }
 
@@ -27,26 +27,12 @@ async function tapWords(page, words) {
 async function solveGroup(page, words) {
   await tapWords(page, words)
   await page.getByRole('button', { name: 'Submit' }).click()
-  await page.waitForTimeout(250)
-}
-
-async function assertNoScroll(page, label) {
-  const metrics = await page.evaluate(() => ({
-    scrollHeight: document.documentElement.scrollHeight,
-    clientHeight: document.documentElement.clientHeight,
-    bodyScroll: document.body.scrollHeight,
-    innerHeight: window.innerHeight,
-  }))
-  if (metrics.scrollHeight > metrics.clientHeight + 1 || metrics.bodyScroll > metrics.innerHeight + 1) {
-    throw new Error(`${label} overflow: ${JSON.stringify(metrics)}`)
-  }
-  return metrics
+  await page.waitForTimeout(280)
 }
 
 async function main() {
   await mkdir(OUT, { recursive: true })
   const browser = await chromium.launch()
-
   const phone = await browser.newContext({
     ...devices['iPhone 14'],
     viewport: { width: 390, height: 844 },
@@ -56,50 +42,64 @@ async function main() {
   await page.goto(BASE, { waitUntil: 'networkidle' })
   await page.evaluate(() => localStorage.clear())
   await page.reload({ waitUntil: 'networkidle' })
-  await dismissHowTo(page)
-  await page.waitForSelector('[data-word]')
-  await assertNoScroll(page, 'iphone-initial')
-  await page.screenshot({ path: `${OUT}/iphone_initial_board.png` })
+  await page.getByRole('button', { name: 'Levels' }).click()
+  await page.getByRole('button', { name: /1\. Welcome to Goa/ }).click()
+  await page.locator('.coach').waitFor()
+  await page.screenshot({ path: `${OUT}/v2d_iphone_coach.png` })
+  await dismissCoach(page)
+  await page.waitForSelector('[data-word="MORJIM"]')
+  await page.screenshot({ path: `${OUT}/v2d_iphone_board.png` })
 
   await solveGroup(page, PUZZLE_1.beaches)
-  await solveGroup(page, PUZZLE_1.food)
-  await page.getByRole('button', { name: 'Hint' }).click()
-  await page.locator('.hint-strip').waitFor()
-  await page.getByRole('button', { name: 'Hint' }).click()
-  await page.locator('.tile.hinted').first().waitFor()
-  await page.waitForTimeout(1500)
-  await tapWords(page, ['SHIGMO', 'NARKASUR', 'SAO JOAO', 'SUSEGAD'])
+  await page.locator('.pack-strip').waitFor()
+  await page.screenshot({ path: `${OUT}/v2d_iphone_pack_strip.png` })
+
+  await tapWords(page, ['FISH THALI', 'SOLKADI', 'KHATKHATE', 'SUSEGAD'])
   await page.getByRole('button', { name: 'Submit' }).click()
   await page.getByText('One away!').waitFor()
-  await page.waitForTimeout(150)
-  await assertNoScroll(page, 'iphone-midgame')
-  await page.screenshot({ path: `${OUT}/iphone_midgame_one_away_hint.png` })
-
+  await page.screenshot({ path: `${OUT}/v2d_iphone_one_away.png` })
   await page.getByRole('button', { name: 'Deselect' }).click()
+
+  await page.evaluate(() => localStorage.clear())
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Levels' }).click()
+  await page.getByRole('button', { name: /1\. Welcome to Goa/ }).click()
+  await dismissCoach(page)
+  await solveGroup(page, PUZZLE_1.beaches)
+  await solveGroup(page, PUZZLE_1.food)
   await solveGroup(page, PUZZLE_1.festivals)
   await solveGroup(page, PUZZLE_1.everyday)
-  await page.getByText('Share on WhatsApp / Copy Result').waitFor()
-  await page.screenshot({ path: `${OUT}/iphone_win_results.png` })
-
+  await page.getByRole('button', { name: 'Tap to open' }).waitFor()
+  await page.screenshot({ path: `${OUT}/v2d_iphone_pack.png` })
+  await page.getByRole('button', { name: 'Tap to open' }).click()
+  await page.getByRole('button', { name: 'Add to binder' }).waitFor()
+  await page.screenshot({ path: `${OUT}/v2d_iphone_card_reveal.png` })
+  await page.getByRole('button', { name: 'Add to binder' }).click()
   await page.getByRole('button', { name: 'See the board' }).click()
-  await page.getByRole('button', { name: 'Open levels' }).click()
-  await page.getByText('Play Goa').waitFor()
-  await page.screenshot({ path: `${OUT}/iphone_levels_archive.png` })
+
+  await page.getByRole('button', { name: 'Binder' }).click()
+  await page.getByText('Card Binder').waitFor()
+  await page.waitForTimeout(1800)
+  await page.screenshot({ path: `${OUT}/v2d_iphone_binder.png` })
+  await page.locator('.binder-slot').first().click()
+  await page.getByText('Trade Ready · Recorded on Ledger').waitFor()
+  await page.screenshot({ path: `${OUT}/v2d_iphone_card_inspect.png` })
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  const stamp = Date.now().toString().slice(-6)
+  const username = `patrao${stamp}`
+  await page.getByPlaceholder('Email').fill(`${username}@example.com`)
+  await page.getByPlaceholder('@username').fill(username)
+  await page.getByPlaceholder('Password').fill('susegad')
+  await page.getByRole('button', { name: 'Sign up' }).click()
+  await page.locator('.account-btn', { hasText: `@${username}` }).waitFor()
+  await page.getByRole('button', { name: 'Ranks' }).click()
+  await page.getByText('Leaderboard').waitFor()
+  await page.getByText(`@${username}`).waitFor()
+  await page.screenshot({ path: `${OUT}/v2d_iphone_leaderboard.png` })
+
   await phone.close()
-
-  const desktop = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
-    deviceScaleFactor: 1,
-  })
-  const desk = await desktop.newPage()
-  await desk.goto(BASE, { waitUntil: 'networkidle' })
-  await desk.evaluate(() => localStorage.clear())
-  await desk.reload({ waitUntil: 'networkidle' })
-  await dismissHowTo(desk)
-  await desk.waitForSelector('[data-word]')
-  await desk.screenshot({ path: `${OUT}/desktop_board.png` })
-  await desktop.close()
-
   await browser.close()
   console.log('screenshots saved')
 }

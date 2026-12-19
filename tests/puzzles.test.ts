@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { puzzleBankIssues } from '../src/game/integrity'
 import { PUZZLES } from '../src/game/puzzles'
 import { MAX_WORD_LENGTH, MAX_WORD_TOKENS, PUZZLE_COUNT } from '../src/game/types'
 
 const WORD_PATTERN = /^[A-Z]+(?: [A-Z]+)*$/
 
 describe('handcrafted Goa puzzles', () => {
-  it('ships exactly 30 puzzles with sequential ids', () => {
+  it('ships exactly 36 puzzles with sequential ids', () => {
     expect(PUZZLES).toHaveLength(PUZZLE_COUNT)
     expect(PUZZLES.map((puzzle) => puzzle.id)).toEqual(
       Array.from({ length: PUZZLE_COUNT }, (_, index) => index + 1),
@@ -47,14 +48,21 @@ describe('handcrafted Goa puzzles', () => {
     }
   })
 
+  it('keeps the bank free of duplicate categories, overlapping tiles, and KANKON', () => {
+    expect(puzzleBankIssues(PUZZLES)).toEqual([])
+    const corpus = new Set(PUZZLES.flatMap((puzzle) => puzzle.categories.flatMap((category) => [...category.words])))
+    expect(corpus.has('KAKON') || corpus.has('KAKAN')).toBe(true)
+    expect(corpus.has('KANKON')).toBe(false)
+  })
+
   it('opens with an all-of-Goa Puzzle #1 and covers Hindu, hinterland, and market Goa', () => {
     const opener = PUZZLES[0]
     expect(opener.name).toBe('Welcome to Goa')
     expect(opener.categories.map((category) => category.title)).toEqual([
-      'Goa Beaches',
-      'Goan Food',
-      'Festivals',
-      'Everyday Goa',
+      'North Shore',
+      'Goan Plate',
+      'Festival Lights',
+      'Everyday Vibes',
     ])
 
     const corpus = new Set(PUZZLES.flatMap((puzzle) => puzzle.categories.flatMap((category) => [...category.words])))
