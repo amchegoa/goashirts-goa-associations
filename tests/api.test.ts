@@ -225,6 +225,46 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(blocked.body.error).toBe('That username is reserved — please pick another!')
   })
 
+  it('reserves brand and bestseller usernames except for the owner account', async () => {
+    const { app } = appWithStore()
+    const reserved = ['susegad', 'tavnas', 'malkiryad', 'goashirts']
+
+    for (const username of reserved) {
+      const denied = await request(app).post('/api/auth/register').send({
+        email: `${username}fan@example.com`,
+        username,
+        password: 'susegad',
+      })
+      expect(denied.status).toBe(409)
+      expect(denied.body.error).toBe('That username is reserved — please pick another!')
+    }
+
+    const owner = request.agent(app)
+    const registered = await owner.post('/api/auth/register').send({
+      email: 'GoAshirts@gmail.com',
+      username: 'Susegad',
+      password: 'susegad',
+    })
+    expect(registered.status).toBe(200)
+    expect(registered.body.profile.username).toBe('susegad')
+
+    for (const username of ['tavnas', 'malkiryad', 'goashirts']) {
+      const claimed = await owner.patch('/api/profile/username').send({ username })
+      expect(claimed.status).toBe(200)
+      expect(claimed.body.profile.username).toBe(username)
+    }
+
+    const player = request.agent(app)
+    await player.post('/api/auth/register').send({
+      email: 'brandfan@example.com',
+      username: 'brandfan',
+      password: 'susegad',
+    })
+    const blocked = await player.patch('/api/profile/username').send({ username: 'GoaShirts' })
+    expect(blocked.status).toBe(409)
+    expect(blocked.body.error).toBe('That username is reserved — please pick another!')
+  })
+
   it('awards referral coins once on the first puzzle completion', async () => {
     const { app, store } = appWithStore()
     await request(app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.10').send({
