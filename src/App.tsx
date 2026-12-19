@@ -1549,7 +1549,12 @@ export default function App() {
       {showResults && game.status !== 'playing' && !lifeOfferOpen && (
         <div className="overlay">
           <div className="modal result-modal">
-            <h2>{resultTitle(game.mistakes, game.status === 'won')}</h2>
+            <div className="result-head">
+              <h2>{resultTitle(game.mistakes, game.status === 'won')}</h2>
+              <button className="result-close" type="button" aria-label="Close result" onClick={() => setShowResults(false)}>
+                ✕
+              </button>
+            </div>
             {game.status === 'won' && game.mistakes === 0 && <div className="star-badge">★★★ Perfect board</div>}
             {practiceNote && <p className="practice-note">{practiceNote}</p>}
             <ResultShareCard
@@ -1583,10 +1588,10 @@ export default function App() {
                 Invite a friend (+50 coins each)
               </button>
               <div className="result-cta-row">
-                <button className="ghost-btn" type="button" onClick={() => startLevel(nextLevelId)}>
-                  Next Puzzle
+                <button className="result-next-btn" type="button" onClick={() => startLevel(nextLevelId)}>
+                  Next Puzzle →
                 </button>
-                <button className="ghost-btn" type="button" onClick={() => setShowResults(false)}>
+                <button className="result-board-btn" type="button" onClick={() => setShowResults(false)}>
                   See the board
                 </button>
               </div>
