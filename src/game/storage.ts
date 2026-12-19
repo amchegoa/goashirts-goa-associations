@@ -2,6 +2,23 @@ import type { DailyStats, GuestCard, LevelRecord, PersistState } from './types'
 import { STARTING_HINTS } from './types'
 
 const STORAGE_KEY = 'goashirts-goa-associations-v2'
+export const RULES_SEEN_KEY = 'goashirts_games_seen_rules_v1'
+
+export function hasSeenRules(): boolean {
+  try {
+    return localStorage.getItem(RULES_SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markRulesSeen(): void {
+  try {
+    localStorage.setItem(RULES_SEEN_KEY, '1')
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+}
 
 export const EMPTY_STATS: DailyStats = {
   gamesPlayed: 0,

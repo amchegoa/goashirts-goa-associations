@@ -35,7 +35,9 @@ import { rarityForWin, scorePuzzle } from './game/scoring'
 import { buildShareText, resultTitle } from './game/share'
 import { renderShareCard } from './game/shareCard'
 import {
+  hasSeenRules,
   loadPersist,
+  markRulesSeen,
   mintGuestCard,
   recordDailyResult,
   recordLevelResult,
@@ -112,9 +114,8 @@ export default function App() {
   const [guestCards, setGuestCards] = useState<GuestCard[]>(boot.guestCards)
   const [guestSerial, setGuestSerial] = useState(boot.guestSerial)
   const [guestLog, setGuestLog] = useState(boot.guestLog)
-  const [seenOnboarding, setSeenOnboarding] = useState(boot.seenOnboarding)
-  const [coachStep, setCoachStep] = useState(boot.seenOnboarding ? 3 : 0)
   const [showResults, setShowResults] = useState(boot.dailyGame?.status === 'won' || boot.dailyGame?.status === 'lost')
+  const [rulesOpen, setRulesOpen] = useState(() => !hasSeenRules())
   const [lastScore, setLastScore] = useState(0)
   const [copied, setCopied] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -144,7 +145,7 @@ export default function App() {
       dailyDate: today,
       dailyGame: mode === 'daily' ? game : persistRef.current.dailyGame,
       levels,
-      seenOnboarding,
+      seenOnboarding: persistRef.current.seenOnboarding,
       hintsBalance,
       totalScore,
       guestCards,
@@ -153,7 +154,7 @@ export default function App() {
     }
     persistRef.current = next
     savePersist(next)
-  }, [muted, stats, game, levels, mode, today, seenOnboarding, hintsBalance, totalScore, guestCards, guestSerial, guestLog])
+  }, [muted, stats, game, levels, mode, today, hintsBalance, totalScore, guestCards, guestSerial, guestLog])
 
   useEffect(() => {
     void fetchMe()
@@ -302,7 +303,6 @@ export default function App() {
 
   const onTile = (word: string) => {
     onFirstPointer()
-    if (coachStep === 0) setCoachStep(1)
     setGame((current) => {
       const next = toggleSelect(current, word)
       if (next !== current) playSelect(muted, next.selected.includes(word))
@@ -312,7 +312,6 @@ export default function App() {
 
   const onSubmit = () => {
     onFirstPointer()
-    if (coachStep < 2) setCoachStep(2)
     const flyingWords = [...game.selected]
     const next = submitGuess(puzzle, game)
     if (next.guesses.length > game.guesses.length) {
@@ -374,7 +373,7 @@ export default function App() {
         rarity: game.mistakes === 0 && game.status === 'won' ? 'Perfect board' : 'Solved',
         dusk: mode === 'daily',
       })
-      const file = new File([blob], 'goashirts-goa-associations.png', { type: 'image/png' })
+      const file = new File([blob], 'goashirts-goa-links.png', { type: 'image/png' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: shareText })
         return
@@ -426,12 +425,10 @@ export default function App() {
   }
 
   const nextLevelId = puzzle.id >= PUZZLE_COUNT ? 1 : puzzle.id + 1
-  const showCoach = tab === 'play' && !seenOnboarding && coachStep < 3 && game.status === 'playing'
-  const coachCopy = [
-    'Tap four tiles that belong together.',
-    'Hit Submit. A wrong group costs a shell.',
-    'Clear the board with as few mistakes as you can.',
-  ][coachStep]
+  const dismissRules = () => {
+    markRulesSeen()
+    setRulesOpen(false)
+  }
 
   const filteredPuzzles = PUZZLES.filter((item) => levelFilter === 'all' || item.difficulty_grade === levelFilter)
   const playerName = profile ? `@${profile.username}` : '@guest'
@@ -449,6 +446,9 @@ export default function App() {
               <img src="/goashirts-logo.png" alt="goashirts" />
             </a>
             <div className="header-actions">
+              <button className="rules-btn" type="button" onClick={() => setRulesOpen(true)}>
+                Rules
+              </button>
               <button className="icon-btn" type="button" aria-label={muted ? 'Unmute sounds' : 'Mute sounds'} onClick={() => setMuted((value) => !value)}>
                 {muted ? '🔇' : '🔊'}
               </button>
@@ -463,7 +463,7 @@ export default function App() {
           <>
             <section className="meta">
               <div className="meta-copy">
-                <div className="meta-kicker">{mode === 'daily' ? `Daily · Puzzle #${dailyPuzzle.id}` : `Level ${levelId} of ${PUZZLE_COUNT}`}</div>
+                <div className="meta-kicker">{mode === 'daily' ? `Goa Links · Daily #${dailyPuzzle.id}` : `Goa Links · Level ${levelId}`}</div>
                 <div className="meta-title-row">
                   <div className="meta-title">{puzzle.name}</div>
                   <GradePill grade={puzzle.difficulty_grade} />
@@ -519,23 +519,6 @@ export default function App() {
                 </div>
               )}
             </section>
-
-            {showCoach && (
-              <div className="coach">
-                <p>{coachCopy}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (coachStep >= 2) {
-                      setCoachStep(3)
-                      setSeenOnboarding(true)
-                    } else setCoachStep((step) => step + 1)
-                  }}
-                >
-                  {coachStep >= 2 ? 'Got it' : 'Next'}
-                </button>
-              </div>
-            )}
 
             <div className="actions">
               <button className="action-btn" type="button" onClick={onShuffle}>
@@ -647,30 +630,30 @@ export default function App() {
             </div>
 
             <article className="game-card live">
-              <div className="game-card-kicker">Live now</div>
-              <h3>Goa Word Associations</h3>
+              <div className="game-card-kicker">Play Now</div>
+              <h3>Goa Links</h3>
               <p>{dailyPuzzle.name}</p>
               <div className="game-card-meta">
                 <GradePill grade={dailyPuzzle.difficulty_grade} />
                 <span>{solvedCount} / {PUZZLE_COUNT}</span>
               </div>
               <button className="primary-btn" type="button" onClick={startDaily}>
-                Play Today’s Puzzle
+                Play Now
               </button>
             </article>
 
-            <article className="game-card soon">
-              <div className="game-card-kicker">Coming soon</div>
+            <article className="game-card soon" aria-disabled="true">
+              <div className="soon-badge">Coming Soon</div>
               <h3>Goa Daily Crossword</h3>
-              <p>Bite-sized 5×5 & 7×7 Goan mini crosswords</p>
+              <p>Bite-sized Goan mini crosswords</p>
             </article>
-            <article className="game-card soon">
-              <div className="game-card-kicker">Coming soon</div>
+            <article className="game-card soon" aria-disabled="true">
+              <div className="soon-badge">Coming Soon</div>
               <h3>Goa Word Trip</h3>
-              <p>Swipe letters across Goan coastal stages</p>
+              <p>Swipe letters across coastal stages</p>
             </article>
-            <article className="game-card soon">
-              <div className="game-card-kicker">Coming soon</div>
+            <article className="game-card soon" aria-disabled="true">
+              <div className="soon-badge">Coming Soon</div>
               <h3>Goa Futsal</h3>
               <p>Quick 60-second village turf arcade</p>
             </article>
@@ -703,6 +686,63 @@ export default function App() {
         {game.toast && game.toast !== 'One away!' && <div className="toast">{game.toast}</div>}
         {copied && <div className="toast">Copied!</div>}
       </main>
+
+      {rulesOpen && (
+        <div className="overlay rules-overlay" onClick={dismissRules}>
+          <div className="modal rules-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="rules-head">
+              <h2>How to Play</h2>
+              <button className="rules-close" type="button" aria-label="Close rules" onClick={dismissRules}>
+                ×
+              </button>
+            </div>
+            <div className="rules-body">
+              <p className="rules-lead">Goa Links from goashirts</p>
+              <section>
+                <h3>Goal</h3>
+                <ul>
+                  <li>Group the 16 Goa words into 4 groups of 4 that share a hidden connection.</li>
+                </ul>
+              </section>
+              <section>
+                <h3>How to play</h3>
+                <ul>
+                  <li>Tap 4 words, then tap Submit.</li>
+                  <li>A correct group locks in and reveals its connection.</li>
+                  <li>Solve all 4 groups to win.</li>
+                </ul>
+              </section>
+              <section>
+                <h3>Mistakes</h3>
+                <ul>
+                  <li>You can make 4 mistakes. The 4th wrong guess ends the puzzle.</li>
+                  <li>If 3 of your 4 words belong together, you get One away!</li>
+                </ul>
+              </section>
+              <section>
+                <h3>Buttons</h3>
+                <ul>
+                  <li>Shuffle rearranges the remaining tiles.</li>
+                  <li>Deselect clears your current picks.</li>
+                  <li>Hint starts at 3. The first hint names the easiest unsolved group. The next hint highlights 2 tiles from that group. A perfect win adds 1 hint.</li>
+                </ul>
+              </section>
+              <section>
+                <h3>Levels & Ranks</h3>
+                <ul>
+                  <li>Play one Daily puzzle each IST day. It cycles through all 360 boards.</li>
+                  <li>Levels has 360 puzzles: Easy 1–120, Moderate 121–250, Difficult 251–360.</li>
+                  <li>Win the Daily on consecutive days to grow your streak. A miss or loss resets it.</li>
+                  <li>Sign in to appear on Daily and All-Time Ranks.</li>
+                </ul>
+              </section>
+            </div>
+            <button className="primary-btn" type="button" onClick={dismissRules}>
+              Got it, let’s play
+            </button>
+          </div>
+        </div>
+      )}
 
       {authOpen && (
         <div className="overlay" onClick={() => setAuthOpen(false)}>

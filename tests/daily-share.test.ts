@@ -60,7 +60,7 @@ describe('share text and results copy', () => {
       won: true,
     })
     expect(text).toBe(
-      ['goashirts · Goa Associations #1', '🟨🟨🟨🟨', '🟩🟩🟩🟩', '🟧🟧🟧🟧', '🟦🟦🟦🟦', 'Streak: 1 🔥 · goashirts.com'].join(
+      ['goashirts · Goa Links #1', '🟨🟨🟨🟨', '🟩🟩🟩🟩', '🟧🟧🟧🟧', '🟦🟦🟦🟦', 'Streak: 1 🔥 · goashirts.com'].join(
         '\n',
       ),
     )
