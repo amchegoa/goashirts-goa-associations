@@ -20,7 +20,7 @@ export interface ShareCardOptions {
 
 const WIDTH = 1080
 const HEIGHT = 1350
-const PATTERN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220"><g fill="none" stroke="#f6d7a8" stroke-width="1.4" stroke-linecap="round"><path d="M28 168c4-36 12-62 12-62s10 26 14 62"/><path d="M40 108c-18-10-32-4-38 10 16-2 28 4 38 14 10-12 24-18 40-14-10-12-24-14-40-10z"/><path d="M132 168V118c0-22 18-36 48-36s48 14 48 36v50"/><path d="M148 168v-42c0-14 12-24 32-24s32 10 32 24v42"/><path d="M18 196c18-8 36-8 54 0s36 8 54 0 36-8 54 0"/><path d="M18 208c18-8 36-8 54 0s36 8 54 0 36-8 54 0"/></g></svg>`
+const PATTERN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220"><g fill="none" stroke="#E8BE5A" stroke-width="1.4" stroke-linecap="round"><path d="M28 168c4-36 12-62 12-62s10 26 14 62"/><path d="M40 108c-18-10-32-4-38 10 16-2 28 4 38 14 10-12 24-18 40-14-10-12-24-14-40-10z"/><path d="M132 168V118c0-22 18-36 48-36s48 14 48 36v50"/><path d="M148 168v-42c0-14 12-24 32-24s32 10 32 24v42"/><path d="M18 196c18-8 36-8 54 0s36 8 54 0 36-8 54 0"/><path d="M18 208c18-8 36-8 54 0s36 8 54 0 36-8 54 0"/></g></svg>`
 
 export async function renderShareCard(options: ShareCardOptions): Promise<Blob> {
   const canvas = document.createElement('canvas')
@@ -53,8 +53,8 @@ async function loadShareFonts() {
   if (!document.fonts) return
   await Promise.all([
     document.fonts.load('700 78px Fraunces'),
-    document.fonts.load('800 42px "Nunito Sans"'),
-    document.fonts.load('800 26px "Nunito Sans"'),
+    document.fonts.load('800 42px "Plus Jakarta Sans"'),
+    document.fonts.load('800 26px "Plus Jakarta Sans"'),
     document.fonts.ready,
   ])
 }
@@ -80,9 +80,9 @@ async function loadImage(src: string): Promise<HTMLImageElement | null> {
 
 function paintBackdrop(ctx: CanvasRenderingContext2D, pattern: HTMLImageElement | null) {
   const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT)
-  gradient.addColorStop(0, '#17323f')
-  gradient.addColorStop(0.52, '#354b57')
-  gradient.addColorStop(1, '#1f3340')
+  gradient.addColorStop(0, '#0B1F2A')
+  gradient.addColorStop(0.52, '#0F2D3A')
+  gradient.addColorStop(1, '#133443')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
@@ -111,8 +111,8 @@ function paintHeader(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   ctx.strokeStyle = 'rgba(255, 248, 238, 0.32)'
   ctx.lineWidth = 2
   ctx.stroke()
-  ctx.fillStyle = '#fff8ee'
-  ctx.font = '800 28px "Nunito Sans", sans-serif'
+  ctx.fillStyle = '#FAF6EC'
+  ctx.font = '800 28px "Plus Jakarta Sans", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText('goashirts', 168, 82)
@@ -120,12 +120,12 @@ function paintHeader(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   const label =
     options.mode === 'daily' ? `GOA GRID · DAILY #${options.puzzleNumber}` : `GOA GRID · LEVEL #${options.puzzleNumber}`
   ctx.textAlign = 'right'
-  ctx.fillStyle = '#f6d7a8'
-  ctx.font = '800 26px "Nunito Sans", sans-serif'
+  ctx.fillStyle = '#E8BE5A'
+  ctx.font = '800 26px "Plus Jakarta Sans", sans-serif'
   ctx.fillText(label, 1016, 68)
 
   const grade = options.difficulty.toUpperCase()
-  ctx.font = '800 18px "Nunito Sans", sans-serif'
+  ctx.font = '800 18px "Plus Jakarta Sans", sans-serif'
   const gradeWidth = Math.max(118, ctx.measureText(grade).width + 32)
   const gradeX = 1016 - gradeWidth
   roundRect(ctx, gradeX, 88, gradeWidth, 36, 18)
@@ -140,9 +140,9 @@ function paintPlayer(ctx: CanvasRenderingContext2D, options: ShareCardOptions, a
   if (!options.username) return
   const rankLabel = options.rank && options.rank > 0 ? `RANK #${options.rank}` : null
   const name = `@${options.username}`
-  ctx.font = '800 28px "Nunito Sans", sans-serif'
+  ctx.font = '800 28px "Plus Jakarta Sans", sans-serif'
   const nameWidth = ctx.measureText(name).width
-  ctx.font = '800 20px "Nunito Sans", sans-serif'
+  ctx.font = '800 20px "Plus Jakarta Sans", sans-serif'
   const rankWidth = rankLabel ? ctx.measureText(rankLabel).width + 28 : 0
   const pillW = 28 + 52 + 16 + nameWidth + (rankLabel ? 16 + rankWidth : 0) + 28
   const pillX = (WIDTH - pillW) / 2
@@ -169,12 +169,12 @@ function paintPlayer(ctx: CanvasRenderingContext2D, options: ShareCardOptions, a
   ctx.restore()
   ctx.beginPath()
   ctx.arc(avatarX + 22, avatarY + 22, 22, 0, Math.PI * 2)
-  ctx.strokeStyle = '#fff8ee'
+  ctx.strokeStyle = '#FAF6EC'
   ctx.lineWidth = 3
   ctx.stroke()
 
-  ctx.fillStyle = '#fff8ee'
-  ctx.font = '800 28px "Nunito Sans", sans-serif'
+  ctx.fillStyle = '#FAF6EC'
+  ctx.font = '800 28px "Plus Jakarta Sans", sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(name, avatarX + 60, pillY + 32)
@@ -182,10 +182,10 @@ function paintPlayer(ctx: CanvasRenderingContext2D, options: ShareCardOptions, a
   if (rankLabel) {
     const rankX = avatarX + 60 + nameWidth + 16
     roundRect(ctx, rankX, pillY + 16, rankWidth, 32, 16)
-    ctx.fillStyle = '#f6d365'
+    ctx.fillStyle = '#E8BE5A'
     ctx.fill()
-    ctx.fillStyle = '#241910'
-    ctx.font = '800 18px "Nunito Sans", sans-serif'
+    ctx.fillStyle = '#0F2D3A'
+    ctx.font = '800 18px "Plus Jakarta Sans", sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(rankLabel, rankX + rankWidth / 2, pillY + 32)
   }
@@ -202,12 +202,12 @@ function paintHero(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   ctx.fillText(headline, 540, signedIn ? 268 : 236)
 
   ctx.fillStyle = '#f3e2c4'
-  ctx.font = '800 32px "Nunito Sans", sans-serif'
+  ctx.font = '800 32px "Plus Jakarta Sans", sans-serif'
   ctx.fillText(options.theme, 540, signedIn ? 314 : 286)
 
   if (!options.won) {
-    ctx.fillStyle = '#f6d7a8'
-    ctx.font = '800 24px "Nunito Sans", sans-serif'
+    ctx.fillStyle = '#E8BE5A'
+    ctx.font = '800 24px "Plus Jakarta Sans", sans-serif'
     ctx.fillText(`${found}/4 Groups Found`, 540, signedIn ? 350 : 324)
   }
 }
@@ -288,13 +288,13 @@ function paintStats(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
     roundRect(ctx, x, y, pillW, 112, 28)
     ctx.fillStyle = 'rgba(255, 248, 238, 0.94)'
     ctx.fill()
-    ctx.fillStyle = '#6b5344'
-    ctx.font = '800 20px "Nunito Sans", sans-serif'
+    ctx.fillStyle = '#4B616C'
+    ctx.font = '800 20px "Plus Jakarta Sans", sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
     ctx.fillText(label, x + pillW / 2, y + 38)
-    ctx.fillStyle = '#241910'
-    ctx.font = ranked ? '800 36px "Nunito Sans", sans-serif' : '800 42px "Nunito Sans", sans-serif'
+    ctx.fillStyle = '#0F2D3A'
+    ctx.font = ranked ? '800 36px "Plus Jakarta Sans", sans-serif' : '800 42px "Plus Jakarta Sans", sans-serif'
     ctx.fillText(value, x + pillW / 2, y + 86)
   })
 }
@@ -302,10 +302,10 @@ function paintStats(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
 function paintFooter(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   const host = inviteHostPath(options.username)
   roundRect(ctx, 70, 1236, 940, 78, 28)
-  ctx.fillStyle = '#f6d365'
+  ctx.fillStyle = '#E8BE5A'
   ctx.fill()
-  ctx.fillStyle = '#241910'
-  ctx.font = host.length > 28 ? '800 26px "Nunito Sans", sans-serif' : '800 30px "Nunito Sans", sans-serif'
+  ctx.fillStyle = '#0F2D3A'
+  ctx.font = host.length > 28 ? '800 26px "Plus Jakarta Sans", sans-serif' : '800 30px "Plus Jakarta Sans", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillText(`Can you beat my board?  ·  ${host}`, 540, 1275)
