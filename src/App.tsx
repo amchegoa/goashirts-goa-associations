@@ -652,11 +652,6 @@ export default function App() {
               <h3>Goa Word Trip</h3>
               <p>Swipe letters across coastal stages</p>
             </article>
-            <article className="game-card soon" aria-disabled="true">
-              <div className="soon-badge">Coming Soon</div>
-              <h3>Goa Futsal</h3>
-              <p>Quick 60-second village turf arcade</p>
-            </article>
 
             <article className="install-card">
               <h3>Install on Home Screen</h3>
