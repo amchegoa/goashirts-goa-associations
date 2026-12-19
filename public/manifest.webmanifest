@@ -4,8 +4,8 @@
   "description": "Daily Goa word puzzles & games by goashirts",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#17323f",
-  "theme_color": "#17323f",
+  "background_color": "#F3F6FA",
+  "theme_color": "#0F172A",
   "icons": [
     {
       "src": "/icons/icon-192.png",

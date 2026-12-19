@@ -15,6 +15,7 @@ import {
   type Profile,
 } from './api'
 import { GoaAvatar } from './components/GoaAvatar'
+import { ResultShareCard } from './components/ResultShareCard'
 import { AVATARS, type AvatarId } from './game/avatars'
 import {
   EXTRA_HINT_COST,
@@ -43,7 +44,7 @@ import {
 } from './game/audioPrefs'
 import { goldMilestonesForProgress, puzzleCardCode } from './game/cards'
 import { burstConfetti } from './game/confetti'
-import { getDailyPuzzle, getISTDateString } from './game/daily'
+import { formatCountdown, getDailyPuzzle, getISTDateString, msUntilNextIstMidnight, streakNudge } from './game/daily'
 import {
   applyHint,
   clearFeedback,
@@ -165,6 +166,7 @@ export default function App() {
   const [inviteCopied, setInviteCopied] = useState(false)
   const [shareRank, setShareRank] = useState<number | null>(null)
   const [bonusToast, setBonusToast] = useState('')
+  const [countdown, setCountdown] = useState(() => formatCountdown(msUntilNextIstMidnight()))
   const [rankScope, setRankScope] = useState<LeaderboardScope>('daily')
   const [ranks, setRanks] = useState<Awaited<ReturnType<typeof fetchLeaderboard>> | null>(null)
   const [flying, setFlying] = useState<string[]>([])
@@ -217,6 +219,14 @@ export default function App() {
       })
       .catch(() => undefined)
   }, [])
+
+  useEffect(() => {
+    if (!showResults || mode !== 'daily') return
+    const tick = () => setCountdown(formatCountdown(msUntilNextIstMidnight()))
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [showResults, mode])
 
   useEffect(() => {
     if (tab !== 'ranks') return
@@ -882,6 +892,9 @@ export default function App() {
             </section>
 
             <section className="board">
+              {game.status === 'playing' && (
+                <p className="board-prompt">Group 4 connected Goa words</p>
+              )}
               {game.solved.length > 0 && (
                 <div className="banners">
                   {game.solved.map((category) => (
@@ -1062,6 +1075,7 @@ export default function App() {
                   return (
                     <div className={`podium-slot place-${place}${row.isCurrentUser ? ' you' : ''}`} key={row.username}>
                       {place === 1 && <span className="podium-crown">👑</span>}
+                      {place === 1 && <span className="podium-badge">#1</span>}
                       <GoaAvatar avatarId={row.avatarId} size={place === 1 ? 56 : 44} />
                       <strong>@{row.username}</strong>
                       <span className="score-pill">{row.score} pts</span>
@@ -1112,7 +1126,7 @@ export default function App() {
                 <button className="primary-btn" type="button" onClick={() => shareInviteWhatsApp()}>
                   Share on WhatsApp
                 </button>
-                <button className="ghost-btn" type="button" onClick={() => void copyInviteLink()}>
+                <button className="secondary-btn" type="button" onClick={() => void copyInviteLink()}>
                   {inviteCopied ? 'Invite link copied!' : 'Copy Invite Link'}
                 </button>
               </>
@@ -1128,6 +1142,7 @@ export default function App() {
                 Sign In / Claim Username
               </button>
             )}
+            <p className="invite-foot">Share your link after a win — both of you earn coins when they finish their first game.</p>
           </section>
         )}
 
@@ -1274,6 +1289,14 @@ export default function App() {
                   <li>Tap 4 words, then tap Submit.</li>
                   <li>A correct group locks in and reveals its connection.</li>
                   <li>Solve all 4 groups to win.</li>
+                </ul>
+              </section>
+              <section className="rules-score">
+                <h3>Scoring, Coins & Fair Play</h3>
+                <ul>
+                  <li><b>Scoring:</b> 400 base pts · +220 bonus for 0 mistakes · −45 per mistake · −20 per hint · streak multiplier up to 1.7× (7-day streak).</li>
+                  <li><b>Coins & Invites:</b> Earn coins from wins and streaks; invite a friend for +50 coins each; spend coins on extra hints or lives.</li>
+                  <li><b>Fair Play:</b> Daily Puzzle resets at midnight IST; one ranked Daily score per device.</li>
                 </ul>
               </section>
               <section>
@@ -1525,45 +1548,48 @@ export default function App() {
 
       {showResults && game.status !== 'playing' && !lifeOfferOpen && (
         <div className="overlay">
-          <div className="modal">
+          <div className="modal result-modal">
             <h2>{resultTitle(game.mistakes, game.status === 'won')}</h2>
             {game.status === 'won' && game.mistakes === 0 && <div className="star-badge">★★★ Perfect board</div>}
-            <p>
-              {mode === 'daily' ? `Daily Puzzle #${dailyPuzzle.id}` : `Level ${levelId}`} · {puzzle.name} · {lastScore} pts
-            </p>
-            <p className="result-streak">Streak {displayStats.streak}</p>
             {practiceNote && <p className="practice-note">{practiceNote}</p>}
-            <div className="share-grid" aria-label="Guess grid">
-              {game.guesses.map((guess, index) => (
-                <div className="share-row" key={`${guess.words.join('-')}-${index}`}>
-                  {guess.difficulties.map((tier, tileIndex) => (
-                    <span key={`${tier}-${tileIndex}`} className={`share-cell tier-${tier}`} />
-                  ))}
-                </div>
-              ))}
-            </div>
+            <ResultShareCard
+              puzzleNumber={puzzleNumber}
+              mode={mode}
+              username={profile?.username}
+              avatarId={profile?.avatarId}
+              guesses={game.guesses}
+              score={lastScore}
+              streak={displayStats.streak}
+              mistakes={game.mistakes}
+            />
+            {mode === 'daily' && (
+              <div className="countdown-pill" aria-live="polite">
+                Next Daily in {countdown} (IST)
+              </div>
+            )}
+            <p className="streak-nudge">{streakNudge(displayStats.streak)}</p>
             <div className="modal-actions">
               <button className="primary-btn" type="button" onClick={() => void shareResult()}>
-                Share / WhatsApp
+                Share Card on WhatsApp
               </button>
-              {game.status === 'won' && (
-                <button
-                  className="ghost-btn"
-                  type="button"
-                  onClick={() => {
-                    setShowResults(false)
-                    setTab('invite')
-                  }}
-                >
-                  Invite a friend (+50 coins each)
+              <button
+                className="secondary-btn"
+                type="button"
+                onClick={() => {
+                  setShowResults(false)
+                  setTab('invite')
+                }}
+              >
+                Invite a friend (+50 coins each)
+              </button>
+              <div className="result-cta-row">
+                <button className="ghost-btn" type="button" onClick={() => startLevel(nextLevelId)}>
+                  Next Puzzle
                 </button>
-              )}
-              <button className="ghost-btn" type="button" onClick={() => startLevel(nextLevelId)}>
-                Next Puzzle
-              </button>
-              <button className="ghost-btn" type="button" onClick={() => setShowResults(false)}>
-                See the board
-              </button>
+                <button className="ghost-btn" type="button" onClick={() => setShowResults(false)}>
+                  See the board
+                </button>
+              </div>
             </div>
           </div>
         </div>

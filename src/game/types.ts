@@ -112,10 +112,17 @@ export const MAX_WORD_TOKENS = 3
 export const STARTING_HINTS = 3
 
 export const TIER_COLORS: Record<Difficulty, string> = {
-  1: '#F6D365',
-  2: '#5EEAD4',
-  3: '#FB923C',
-  4: '#818CF8',
+  1: '#34D399',
+  2: '#38BDF8',
+  3: '#FB7185',
+  4: '#7C3AED',
+}
+
+export const TIER_INK: Record<Difficulty, string> = {
+  1: '#064E3B',
+  2: '#082F49',
+  3: '#4C0519',
+  4: '#FFFFFF',
 }
 
 export const TIER_EMOJI: Record<Difficulty, string> = {

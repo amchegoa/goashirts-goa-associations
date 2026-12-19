@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   DAILY_EPOCH_IST,
+  formatCountdown,
   getDailyPuzzle,
   getDailyPuzzleNumber,
   getISTDateString,
+  msUntilNextIstMidnight,
+  streakNudge,
 } from '../src/game/daily'
 import { getPuzzleById } from '../src/game/puzzles'
 import { buildShareText, formatGuessGrid, resultTitle } from '../src/game/share'
@@ -36,6 +39,15 @@ describe('IST daily puzzle selection', () => {
 
     expect(getDailyPuzzleNumber(dayThreeSixtyOne)).toBe(361)
     expect(getDailyPuzzle(dayThreeSixtyOne).id).toBe(1)
+  })
+
+  it('counts down to the next IST midnight and formats streak nudges', () => {
+    const justAfterIstMidnight = new Date('2026-12-19T18:30:01.000Z')
+    expect(getISTDateString(justAfterIstMidnight)).toBe('2026-12-20')
+    expect(msUntilNextIstMidnight(justAfterIstMidnight)).toBe(86_399_000)
+    expect(formatCountdown(3_661_000)).toBe('01:01:01')
+    expect(streakNudge(0)).toBe('Play tomorrow to start a streak')
+    expect(streakNudge(3)).toBe('🔥 3-day streak · 4 days to 7-day badge')
   })
 })
 

@@ -3,7 +3,7 @@ export function burstConfetti(canvas: HTMLCanvasElement, duration = 1600): void 
   if (!ctx) return
   const width = (canvas.width = canvas.clientWidth * 2)
   const height = (canvas.height = canvas.clientHeight * 2)
-  const colors = ['#f6d365', '#fb923c', '#5eead4', '#f472b6', '#fde68a', '#fff7ed']
+  const colors = ['#34D399', '#38BDF8', '#FB7185', '#7C3AED', '#4F46E5', '#F8FAFC']
   const bits = Array.from({ length: 90 }, () => ({
     x: width / 2,
     y: height * 0.28,
