@@ -231,46 +231,64 @@ export default function App() {
       </aside>
 
       <main className="app">
-        <div className="azulejo" aria-hidden="true" />
-
-        <header className="header">
-          <div className="brand">
-            <a className="wordmark" href="https://goashirts.com" target="_blank" rel="noreferrer">
-              goashirts
-            </a>
-            <div className="brand-sub">Goa Associations</div>
-          </div>
-          <div className="header-actions">
-            <button
-              className="icon-btn"
-              type="button"
-              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
-              onClick={() => setMuted((value) => !value)}
-            >
-              {muted ? '🔇' : '♪'}
-            </button>
-            <button className="icon-btn" type="button" aria-label="How to play" onClick={() => setShowHow(true)}>
-              ?
-            </button>
-            <button className="icon-btn" type="button" aria-label="Open levels" onClick={() => setShowLevels(true)}>
-              ▦
-            </button>
-          </div>
-        </header>
-
-        <section className="meta">
-          <div className="meta-copy">
-            <div className="meta-kicker">
-              {mode === 'daily' ? `Daily · Puzzle #${dailyNumber}` : `Level ${levelId} of 30`}
+        <header className="topbar">
+          <div className="header">
+            <div className="brand">
+              <a className="wordmark" href="https://goashirts.com" target="_blank" rel="noreferrer">
+                <img src="/goashirts-logo.png" alt="goashirts" />
+              </a>
+              <div className="brand-sub">Goa Associations</div>
             </div>
-            <div className="meta-title">{puzzle.name}</div>
+            <div className="header-actions">
+              <button
+                className="icon-btn"
+                type="button"
+                aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+                onClick={() => setMuted((value) => !value)}
+              >
+                {muted ? (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 10v4h3l4 3V7L7 10H4z" />
+                    <path d="M16 9.5 20 14.5M20 9.5 16 14.5" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 10v4h3l4 3V7L7 10H4z" />
+                    <path d="M16 9.2a4 4 0 0 1 0 5.6M18.2 7a7 7 0 0 1 0 10" />
+                  </svg>
+                )}
+              </button>
+              <button className="icon-btn" type="button" aria-label="How to play" onClick={() => setShowHow(true)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9.2 9.2a2.8 2.8 0 1 1 3.7 2.7c-.8.3-1.4 1-1.4 1.9V14" />
+                  <path d="M12 17.2h.01" />
+                </svg>
+              </button>
+              <button className="icon-btn" type="button" aria-label="Open levels" onClick={() => setShowLevels(true)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="4.5" y="4.5" width="6" height="6" rx="1.2" />
+                  <rect x="13.5" y="4.5" width="6" height="6" rx="1.2" />
+                  <rect x="4.5" y="13.5" width="6" height="6" rx="1.2" />
+                  <rect x="13.5" y="13.5" width="6" height="6" rx="1.2" />
+                </svg>
+              </button>
+            </div>
           </div>
-          <div className="mistakes" aria-label={`${remainingMistakes} mistakes remaining`}>
-            {Array.from({ length: MAX_MISTAKES }, (_, index) => (
-              <span key={index} className={`shell${index >= remainingMistakes ? ' spent' : ''}`} />
-            ))}
-          </div>
-        </section>
+
+          <section className="meta">
+            <div className="meta-copy">
+              <div className="meta-kicker">
+                {mode === 'daily' ? `Daily · Puzzle #${dailyNumber}` : `Level ${levelId} of 30`}
+              </div>
+              <div className="meta-title">{puzzle.name}</div>
+            </div>
+            <div className="mistakes" aria-label={`${remainingMistakes} mistakes remaining`}>
+              {Array.from({ length: MAX_MISTAKES }, (_, index) => (
+                <span key={index} className={`shell${index >= remainingMistakes ? ' spent' : ''}`} />
+              ))}
+            </div>
+          </section>
+        </header>
 
         <section className="board">
           {game.solved.length > 0 && (

@@ -68,59 +68,62 @@ button {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: calc(6px + var(--safe-top)) 12px calc(8px + var(--safe-bottom));
+  padding: calc(12px + var(--safe-top)) 14px calc(8px + var(--safe-bottom));
   position: relative;
 }
 
-.azulejo {
-  height: 10px;
-  margin: 0 -12px 8px;
-  background-color: #2f3f8f;
-  background-image:
-    linear-gradient(45deg, #f4efe4 25%, transparent 25%),
-    linear-gradient(-45deg, #f4efe4 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #5eead4 75%),
-    linear-gradient(-45deg, transparent 75%, #818cf8 75%);
-  background-size: 12px 12px;
-  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
-  box-shadow: 0 1px 0 rgba(31, 26, 23, 0.08);
+.topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(31, 26, 23, 0.08);
 }
 
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 48px;
-  gap: 8px;
+  min-height: 44px;
+  gap: 12px;
 }
 
 .brand {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  gap: 4px;
 }
 
 .wordmark {
-  font-family: Fraunces, Georgia, serif;
-  font-weight: 700;
-  font-size: 22px;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  height: 23px;
   text-decoration: none;
 }
 
+.wordmark img {
+  display: block;
+  height: 23px;
+  width: auto;
+  max-width: 148px;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .brand-sub {
-  margin-top: 3px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-soft);
 }
 
 .header-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -135,12 +138,28 @@ button {
 }
 
 .icon-btn {
-  width: 48px;
-  background: var(--tile);
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(31, 26, 23, 0.12);
+  background: rgba(255, 253, 248, 0.72);
   color: var(--ink);
-  box-shadow: var(--shadow);
-  font-weight: 800;
-  font-size: 16px;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .icon-btn:active,
@@ -153,11 +172,11 @@ button {
 
 .meta {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
   min-height: 36px;
-  margin: 4px 0 8px;
+  margin: 0;
 }
 
 .meta-copy {
@@ -184,23 +203,22 @@ button {
 .mistakes {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   flex-shrink: 0;
+  padding-bottom: 3px;
 }
 
 .shell {
-  width: 14px;
-  height: 14px;
-  border-radius: 50% 50% 46% 46%;
-  background: #e8d3b0;
-  box-shadow: inset 0 -2px 0 rgba(31, 26, 23, 0.08);
-  border: 1.5px solid #c9b08a;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #1f1a17;
+  border: 0;
 }
 
 .shell.spent {
-  background: #1f1a17;
-  border-color: #1f1a17;
-  opacity: 0.28;
+  background: transparent;
+  border: 1.5px solid rgba(31, 26, 23, 0.28);
 }
 
 .board {
