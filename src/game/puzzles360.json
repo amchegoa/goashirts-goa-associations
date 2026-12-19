@@ -66,7 +66,7 @@
         "difficulty": 2,
         "words": [
           "MODAK",
-          "SHEERA",
+          "SHEERO",
           "PATOLEO",
           "DOCE"
         ]
@@ -75,9 +75,9 @@
         "title": "Morning Plate",
         "difficulty": 3,
         "words": [
-          "POHA",
+          "FOV",
           "SANNA",
-          "UPMA",
+          "SANZA",
           "CHAI"
         ]
       },
@@ -87,7 +87,7 @@
         "words": [
           "KISMUR",
           "PAPAD",
-          "PICKLE",
+          "MANGO PICKLE",
           "SOLKADI"
         ]
       }
@@ -229,7 +229,7 @@
         "title": "Bless And Go",
         "difficulty": 4,
         "words": [
-          "DEV BAREM KORUM",
+          "DEV BOREM KORUM",
           "YEO",
           "VOCH",
           "NAMASKAR"
@@ -328,7 +328,7 @@
           "FONTAINHAS",
           "MIRAMAR",
           "CAMPAL",
-          "ALTINO"
+          "ALTINHO"
         ]
       }
     ],
@@ -391,7 +391,7 @@
         "title": "Christmas Tray",
         "difficulty": 1,
         "words": [
-          "BEBINKA",
+          "BEBINCA",
           "DODOL",
           "SERRADURA",
           "BAATH"
@@ -402,7 +402,7 @@
         "difficulty": 2,
         "words": [
           "NEVRI",
-          "SHEERA",
+          "SHEERO",
           "PATOLEO",
           "MODAK"
         ]
@@ -499,7 +499,7 @@
         "words": [
           "KHATKHATE",
           "TONAK",
-          "AMBADE",
+          "ALSANDE",
           "PAPAD"
         ]
       },
@@ -747,7 +747,7 @@
         "title": "Egg Plates",
         "difficulty": 3,
         "words": [
-          "ROSS OMELETTE",
+          "ROS OMELETTE",
           "BHURJI",
           "HALF FRY",
           "EGG CURRY"
@@ -760,7 +760,7 @@
           "PAPAD",
           "SALAD",
           "LIMBU",
-          "PICKLE"
+          "MANGO PICKLE"
         ]
       }
     ],
@@ -919,7 +919,7 @@
         "title": "Slow Morning",
         "difficulty": 1,
         "words": [
-          "POHA",
+          "FOV",
           "POEE",
           "KAAPI",
           "BALCAO"
@@ -1027,7 +1027,7 @@
         "words": [
           "KHATKHATE",
           "HOOMAN",
-          "AMBADE",
+          "CAFREAL",
           "CALDINE"
         ]
       },
@@ -1046,7 +1046,7 @@
         "difficulty": 4,
         "words": [
           "XACUTI",
-          "BEBINKA",
+          "BEBINCA",
           "DODOL",
           "KISMUR"
         ]
@@ -1160,7 +1160,7 @@
         "difficulty": 1,
         "words": [
           "UNDE",
-          "POHA",
+          "FOV",
           "SANNA",
           "KAKON"
         ]
@@ -1176,10 +1176,10 @@
         ]
       },
       {
-        "title": "Ross Plate",
+        "title": "Ros Plate",
         "difficulty": 3,
         "words": [
-          "ROSS OMELETTE",
+          "ROS OMELETTE",
           "ONION",
           "CHILLI",
           "BUTTER"
@@ -1275,10 +1275,10 @@
         "title": "Morning Staples",
         "difficulty": 3,
         "words": [
-          "POHA",
+          "FOV",
           "POLI",
           "BHAJI",
-          "UPMA"
+          "SANZA"
         ]
       },
       {
@@ -1412,7 +1412,7 @@
           "FISH THALI",
           "TONAK",
           "FENI",
-          "BEBINKA"
+          "BEBINCA"
         ]
       },
       {
@@ -1457,7 +1457,7 @@
         "title": "Kitchen Prep",
         "difficulty": 2,
         "words": [
-          "SHEERA",
+          "SHEERO",
           "NEVRI",
           "PATOLEO",
           "JAGGERY"
@@ -1505,7 +1505,7 @@
         "title": "Diwali Table",
         "difficulty": 2,
         "words": [
-          "SHEERA",
+          "SHEERO",
           "CHIVDA",
           "LADDOO",
           "KARANJI"
@@ -1526,7 +1526,7 @@
         "difficulty": 4,
         "words": [
           "KAAPI",
-          "UPMA",
+          "SANZA",
           "SLEEP",
           "REST"
         ]
@@ -1699,7 +1699,7 @@
         "words": [
           "SORPOTEL",
           "XACUTI",
-          "BEBINKA",
+          "BEBINCA",
           "FENI"
         ]
       },
@@ -1845,7 +1845,7 @@
           "TALPONA",
           "GALGIBAGA",
           "TIRACOL",
-          "KUSHAWATI"
+          "KUSHAVATI"
         ]
       },
       {
@@ -1913,7 +1913,7 @@
           "PANCHAYAT",
           "MAIDAN",
           "BAZAAR",
-          "TINTTO"
+          "TINTO"
         ]
       }
     ],
@@ -2343,7 +2343,7 @@
         "difficulty": 4,
         "words": [
           "MANGANE",
-          "SHEERA",
+          "SHEERO",
           "PAYASAM",
           "PINAGR"
         ]
@@ -2648,7 +2648,7 @@
         "title": "Evening Gadda Hits",
         "difficulty": 1,
         "words": [
-          "ROSS OMELETTE",
+          "ROS OMELETTE",
           "CUTLET PAV",
           "MIRCHI",
           "BHAJIYA"
@@ -2661,7 +2661,7 @@
           "BATATA VADA",
           "SAMOSA",
           "BHAJI",
-          "POHA"
+          "FOV"
         ]
       },
       {
@@ -2920,7 +2920,7 @@
         "words": [
           "SAVOI",
           "PRIOL",
-          "MARDOLE",
+          "MARDOL",
           "KAVLEM"
         ]
       }
@@ -3151,7 +3151,7 @@
           "KISMUR",
           "FOOGATH",
           "PAPAD",
-          "ACHAR"
+          "MANGO PICKLE"
         ]
       },
       {
@@ -3160,8 +3160,8 @@
         "words": [
           "UKDDEM",
           "SURAI",
-          "PEZ",
-          "PULAO"
+          "KORGUT",
+          "JIRESAL"
         ]
       }
     ],
@@ -3724,9 +3724,9 @@
         "title": "Warm Morning Bowls",
         "difficulty": 3,
         "words": [
-          "POHA",
-          "UPMA",
-          "SHEERA",
+          "FOV",
+          "SANZA",
+          "SHEERO",
           "IDLI"
         ]
       },
@@ -3965,7 +3965,7 @@
         "difficulty": 3,
         "words": [
           "PEZ",
-          "PICKLE",
+          "MANGO PICKLE",
           "FRIED FISH",
           "PAPAD"
         ]
@@ -5933,7 +5933,7 @@
         "difficulty": 3,
         "words": [
           "PAPAD",
-          "PICKLE",
+          "MANGO PICKLE",
           "ONION",
           "LIMBU"
         ]
@@ -5943,7 +5943,7 @@
         "difficulty": 4,
         "words": [
           "PAYASAM",
-          "SHEERA",
+          "SHEERO",
           "HALWA",
           "BANANA"
         ]
@@ -6318,7 +6318,7 @@
         "words": [
           "KISMUR",
           "PAPAD",
-          "PICKLE",
+          "MANGO PICKLE",
           "DRY PRAWNS"
         ]
       },
@@ -6425,7 +6425,7 @@
           "PATRADEVI",
           "POLEM",
           "MOLEM",
-          "DODAMARG"
+          "TEREKHOL"
         ]
       }
     ],
@@ -6500,7 +6500,7 @@
         "words": [
           "FENI",
           "BEBINCA",
-          "ROSS OMELETTE",
+          "ROS OMELETTE",
           "GHUMAT"
         ]
       },
