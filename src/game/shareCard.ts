@@ -16,9 +16,17 @@ export async function renderShareCard(options: {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
 
-  const image = await loadImage(options.dusk ? '/assets/goa-dusk.jpg' : '/assets/goa-day.jpg')
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-  ctx.fillStyle = 'rgba(28, 18, 12, 0.38)'
+  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height)
+  if (options.dusk) {
+    gradient.addColorStop(0, '#17323f')
+    gradient.addColorStop(0.55, '#354b57')
+    gradient.addColorStop(1, '#1f3340')
+  } else {
+    gradient.addColorStop(0, '#f6efe2')
+    gradient.addColorStop(0.5, '#eddcc4')
+    gradient.addColorStop(1, '#dfebe6')
+  }
+  ctx.fillStyle = gradient
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
   roundRect(ctx, 70, 90, 940, 1170, 48)
@@ -56,15 +64,6 @@ export async function renderShareCard(options: {
       if (blob) resolve(blob)
       else reject(new Error('Could not render share card'))
     }, 'image/png')
-  })
-}
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image()
-    image.onload = () => resolve(image)
-    image.onerror = () => reject(new Error(`Could not load ${src}`))
-    image.src = src
   })
 }
 

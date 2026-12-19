@@ -470,7 +470,6 @@ export default function App() {
   return (
     <div
       className={`app-shell${dusk ? ' dusk' : ' day'}`}
-      style={{ backgroundImage: `url(${dusk ? '/assets/goa-dusk.jpg' : '/assets/goa-day.jpg'})` }}
       onPointerDown={onFirstPointer}
     >
       <canvas ref={confettiRef} className="confetti" />

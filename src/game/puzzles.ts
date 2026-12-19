@@ -15,10 +15,10 @@ export const PUZZLES: Puzzle[] = [
     id: 2,
     name: 'Goan Kitchen',
     categories: [
-      { title: 'Home Curries', difficulty: 1, words: ['HOOMAN', 'AMBADE', 'TONAK', 'KISMUR'] },
-      { title: 'Festival Sweets', difficulty: 2, words: ['MODAK', 'SHEERA', 'PATOLEO', 'MANOI'] },
+      { title: 'Home Curries', difficulty: 1, words: ['HOOMAN', 'AMBADE', 'TONAK', 'CALDINE'] },
+      { title: 'Festival Sweets', difficulty: 2, words: ['MODAK', 'SHEERA', 'PATOLEO', 'DOCE'] },
       { title: 'Morning Plate', difficulty: 3, words: ['POHA', 'SANNA', 'UPMA', 'CHAI'] },
-      { title: 'Coconut Bowl', difficulty: 4, words: ['FOGAD', 'DAALI', 'USAL', 'BHENDI'] },
+      { title: 'Thali Sides', difficulty: 4, words: ['KISMUR', 'PAPAD', 'PICKLE', 'SOLKADI'] },
     ],
   },
   {
@@ -26,7 +26,7 @@ export const PUZZLES: Puzzle[] = [
     name: 'Sacred Map',
     categories: [
       { title: 'Ponda Temples', difficulty: 1, words: ['MANGESHI', 'SHANTADURGA', 'RAMNATHI', 'NAGESHI'] },
-      { title: 'Old Goa Churches', difficulty: 2, words: ['BOM JESUS', 'SE CATHEDRAL', 'MAE DE DEUS', 'MILAGRES'] },
+      { title: 'Old Goa Churches', difficulty: 2, words: ['BOM JESUS', 'SE CATHEDRAL', 'ST CAJETAN', 'MILAGRES'] },
       { title: 'Temple Belt Towns', difficulty: 3, words: ['PONDA', 'PRIOL', 'BANDORA', 'KAVLEM'] },
       { title: 'Offerings', difficulty: 4, words: ['FLOWERS', 'COCONUT', 'AARTI', 'PRASAD'] },
     ],
@@ -47,7 +47,7 @@ export const PUZZLES: Puzzle[] = [
     categories: [
       { title: 'Oi Listen', difficulty: 1, words: ['RE', 'MARE', 'BABA', 'AGO'] },
       { title: 'Amche Feels', difficulty: 2, words: ['MOG', 'AMCHE', 'PATRAO', 'GOENKAR'] },
-      { title: 'Island Time', difficulty: 3, words: ['MAGIR', 'AATA', 'NAKA', 'HALU'] },
+      { title: 'Later Or Now', difficulty: 3, words: ['MAGIR', 'AATA', 'NAKA', 'HALU'] },
       { title: 'Bless And Go', difficulty: 4, words: ['DEV BAREM KORUM', 'YEO', 'VOCH', 'NAMASKAR'] },
     ],
   },
@@ -56,7 +56,7 @@ export const PUZZLES: Puzzle[] = [
     name: 'Festival Year',
     categories: [
       { title: 'Goan Festivals', difficulty: 1, words: ['SHIGMO', 'CHAVATH', 'NARKASUR', 'ZATRA'] },
-      { title: 'Shared Merriment', difficulty: 2, words: ['SAO JOAO', 'CARNAVAL', 'BONDERAM', 'CHRISTMAS'] },
+      { title: 'Festive Season', difficulty: 2, words: ['SAO JOAO', 'CARNAVAL', 'BONDERAM', 'CHRISTMAS'] },
       { title: 'Chavath Prep', difficulty: 3, words: ['MODAK', 'AARTI', 'IDOL', 'GARLAND'] },
       { title: 'Street Parade', difficulty: 4, words: ['FLOAT', 'DRUM', 'FLAG', 'COLOUR'] },
     ],
@@ -66,8 +66,8 @@ export const PUZZLES: Puzzle[] = [
     name: 'Towns Of Goa',
     categories: [
       { title: 'Big Towns', difficulty: 1, words: ['PANJIM', 'MARGAO', 'VASCO', 'MAPUSA'] },
-      { title: 'Hinterland Towns', difficulty: 2, words: ['PONDA', 'BICHOLIM', 'CANACONA', 'QUEPEM'] },
-      { title: 'Market Clocks', difficulty: 3, words: ['FRIDAY', 'SATURDAY', 'WEDNESDAY', 'NIGHT'] },
+      { title: 'Hinterland Towns', difficulty: 2, words: ['PONDA', 'BICHOLIM', 'SANGUEM', 'QUEPEM'] },
+      { title: 'Market Calendar', difficulty: 3, words: ['FRIDAY', 'SATURDAY', 'WEDNESDAY', 'NIGHT'] },
       { title: 'Panjim Bits', difficulty: 4, words: ['FONTAINHAS', 'MIRAMAR', 'CAMPAL', 'ALTINO'] },
     ],
   },
@@ -88,7 +88,7 @@ export const PUZZLES: Puzzle[] = [
       { title: 'Christmas Tray', difficulty: 1, words: ['BEBINKA', 'DODOL', 'SERRADURA', 'BAATH'] },
       { title: 'Festive Sweets', difficulty: 2, words: ['NEVRI', 'SHEERA', 'PATOLEO', 'MODAK'] },
       { title: 'Sweet Pantry', difficulty: 3, words: ['JAGGERY', 'CASHEW', 'GHEE', 'COCONUT'] },
-      { title: 'Bakery Case', difficulty: 4, words: ['POEE', 'POLI', 'SANNA', 'KAKON'] },
+      { title: 'Christmas Kuswar', difficulty: 4, words: ['KULKUL', 'BOLINHAS', 'DOCE', 'PERAD'] },
     ],
   },
   {
@@ -105,8 +105,8 @@ export const PUZZLES: Puzzle[] = [
     id: 11,
     name: 'Thali Day',
     categories: [
-      { title: 'Fish Plate', difficulty: 1, words: ['FISH THALI', 'RED RICE', 'SOLKADI', 'LIMBU'] },
-      { title: 'Veg Plate', difficulty: 2, words: ['KHATKHATE', 'HOOMAN', 'AMBADE', 'PAPAD'] },
+      { title: 'Fish Plate', difficulty: 1, words: ['FISH THALI', 'RED RICE', 'RAVA FRY', 'LIMBU'] },
+      { title: 'Veg Plate', difficulty: 2, words: ['KHATKHATE', 'TONAK', 'AMBADE', 'PAPAD'] },
       { title: 'Catch Names', difficulty: 3, words: ['POMFRET', 'MACKEREL', 'PRAWNS', 'SARDINE'] },
       { title: 'Sour Notes', difficulty: 4, words: ['KOKUM', 'AMSOL', 'TAMARIND', 'VINAGRE'] },
     ],
@@ -157,7 +157,7 @@ export const PUZZLES: Puzzle[] = [
     categories: [
       { title: 'Pav Bites', difficulty: 1, words: ['CHORIS PAV', 'BHAJI PAV', 'CUTLET', 'KEEMA'] },
       { title: 'Goan Breads', difficulty: 2, words: ['POEE', 'POLI', 'SANNA', 'KAKAN'] },
-      { title: 'Egg Plates', difficulty: 3, words: ['ROSS OMELETTE', 'BHURJI', 'HALF FRY', 'AKURI'] },
+      { title: 'Egg Plates', difficulty: 3, words: ['ROSS OMELETTE', 'BHURJI', 'HALF FRY', 'EGG CURRY'] },
       { title: 'Shack Sides', difficulty: 4, words: ['PAPAD', 'SALAD', 'LIMBU', 'PICKLE'] },
     ],
   },
@@ -175,7 +175,7 @@ export const PUZZLES: Puzzle[] = [
     id: 18,
     name: 'Friday Market',
     categories: [
-      { title: 'Mapusa Haul', difficulty: 1, words: ['MAPUSA MARKET', 'SPICE', 'CHORIZO', 'KAJU'] },
+      { title: 'Mapusa Haul', difficulty: 1, words: ['MAPUSA MARKET', 'SPICE', 'CHORIZO', 'JAGGERY'] },
       { title: 'Anjuna Finds', difficulty: 2, words: ['ANJUNA FLEA', 'BEADS', 'INCENSE', 'SARONG'] },
       { title: 'Saturday Night', difficulty: 3, words: ['ARPORA', 'LANTERN', 'BARGAIN', 'STALL'] },
       { title: 'Carry Home', difficulty: 4, words: ['FENI', 'TEE', 'MAGNET', 'CASHEW'] },
@@ -216,16 +216,16 @@ export const PUZZLES: Puzzle[] = [
     name: 'All Of Goa Plate',
     categories: [
       { title: 'Tavern Classics', difficulty: 1, words: ['VINDALOO', 'SORPOTEL', 'CHORIZO', 'BALCHAO'] },
-      { title: 'Kitchen Classics', difficulty: 2, words: ['KHATKHATE', 'HOOMAN', 'AMBADE', 'PATOLEO'] },
+      { title: 'Kitchen Classics', difficulty: 2, words: ['KHATKHATE', 'HOOMAN', 'AMBADE', 'CALDINE'] },
       { title: 'Kokum Line', difficulty: 3, words: ['SOLKADI', 'KOKUM', 'AMSOL', 'AMBOTIK'] },
-      { title: 'Coconut Dishes', difficulty: 4, words: ['XACUTI', 'BEBINKA', 'DODOL', 'FOGAD'] },
+      { title: 'Coconut Dishes', difficulty: 4, words: ['XACUTI', 'BEBINKA', 'DODOL', 'KISMUR'] },
     ],
   },
   {
     id: 23,
     name: 'Mando Night',
     categories: [
-      { title: 'Goan Song', difficulty: 1, words: ['MANDO', 'DULPOD', 'DEKNNI', 'FUGDI'] },
+      { title: 'Song And Dance', difficulty: 1, words: ['MANDO', 'DULPOD', 'DEKHNI', 'FUGDI'] },
       { title: 'Instruments', difficulty: 2, words: ['GHUMAT', 'GUITAR', 'VIOLIN', 'DRUM'] },
       { title: 'Shigmo Street', difficulty: 3, words: ['SHIGMO', 'FLOAT', 'COLOUR', 'ROMTAMEL'] },
       { title: 'Village Evening', difficulty: 4, words: ['TIATR', 'KANTAR', 'TEMPLE', 'MAAND'] },
@@ -266,7 +266,7 @@ export const PUZZLES: Puzzle[] = [
     name: 'Rice And Kokum',
     categories: [
       { title: 'Goan Rice', difficulty: 1, words: ['UKDDEM', 'RED RICE', 'XIT', 'PEZ'] },
-      { title: 'Koddi Bowl', difficulty: 2, words: ['HOOMAN', 'SOLKADI', 'KODI', 'AMBAT'] },
+      { title: 'Koddi Bowl', difficulty: 2, words: ['HOOMAN', 'CALDINE', 'KODI', 'AMBAT'] },
       { title: 'Morning Staples', difficulty: 3, words: ['POHA', 'POLI', 'BHAJI', 'UPMA'] },
       { title: 'Khazan Fields', difficulty: 4, words: ['PADDY', 'MONSOON', 'KHAZAN', 'BUND'] },
     ],
@@ -288,7 +288,7 @@ export const PUZZLES: Puzzle[] = [
       { title: 'Missed It', difficulty: 1, words: ['FERRY', 'JETTY', 'LAST', 'TIDE'] },
       { title: 'Wait It Out', difficulty: 2, words: ['SODA', 'PAACH MINTAN', 'MAGIR', 'SUSEGAD'] },
       { title: 'Island Bound', difficulty: 3, words: ['DIVAR', 'CHORAO', 'VANXIM', 'CUMBARJUA'] },
-      { title: 'Other Crossings', difficulty: 4, words: ['ZUARI', 'QUEPEM', 'BORIM', 'AGASSAIM'] },
+      { title: 'Other Crossings', difficulty: 4, words: ['ZUARI', 'CORTALIM', 'BORIM', 'AGASSAIM'] },
     ],
   },
   {
@@ -335,10 +335,10 @@ export const PUZZLES: Puzzle[] = [
     id: 34,
     name: 'Cashew And Spice',
     categories: [
-      { title: 'Cashew Line', difficulty: 1, words: ['KAJU', 'BIBE', 'FENI', 'URRAK'] },
+      { title: 'Cashew Line', difficulty: 1, words: ['KAJU', 'FENI', 'URRAK', 'CASHEW APPLE'] },
       { title: 'Spice Farm Walk', difficulty: 2, words: ['PEPPER', 'NUTMEG', 'CARDAMOM', 'CINNAMON'] },
-      { title: 'Plantation Stops', difficulty: 3, words: ['SPICE FARM', 'BICHOLIM', 'SAVOI', 'TROPICAL'] },
-      { title: 'Coolers', difficulty: 4, words: ['KOKUM', 'NIMBU', 'ICE', 'URAK SODA'] },
+      { title: 'Plantation Stops', difficulty: 3, words: ['SPICE FARM', 'BICHOLIM', 'SAVOI', 'CURCHOREM'] },
+      { title: 'Coolers', difficulty: 4, words: ['KOKUM', 'NIMBU', 'ICE', 'SOLKADI'] },
     ],
   },
   {

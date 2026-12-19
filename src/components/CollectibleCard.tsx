@@ -1,7 +1,8 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import { cardArtUrl, getCardByCode, rarityStars } from '../game/cards'
+import { getCardByCode, rarityStars } from '../game/cards'
 import type { CardSeries } from '../game/cards'
 import type { CardRarity } from '../game/types'
+import { CardArt } from './CardArt'
 
 export interface CardFace {
   cardCode: string
@@ -112,7 +113,6 @@ export function CollectibleCard({
     )
   }
 
-  const art = cardArtUrl(def)
   const total = def.isGoldMilestone ? 'GOLD' : '036'
   const numberLabel = def.isGoldMilestone
     ? `NO. ${String(def.cardNumber).padStart(3, '0')}`
@@ -142,15 +142,7 @@ export function CollectibleCard({
             </i>
           </div>
         </header>
-        <div
-          className="tcg-art"
-          style={{
-            backgroundImage: `url(${art})`,
-            backgroundPosition: def.artCrop,
-          }}
-        >
-          <span className={`tcg-wash wash-${def.seriesKey.toLowerCase()}`} />
-        </div>
+        <CardArt series={def.seriesKey} artUrl={def.artUrl} />
         <div className="tcg-ribbon">
           {numberLabel} · SERIES 1 · {def.region.toUpperCase()}
         </div>

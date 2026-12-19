@@ -281,7 +281,6 @@ export function rarityStars(rarity: CardRarity): string {
   return '★'
 }
 
-export function cardArtUrl(card: CardDefinition): string {
-  if (card.artUrl) return card.artUrl
-  return card.artTheme === 'dusk' ? '/assets/goa-dusk.jpg' : '/assets/goa-day.jpg'
+export function cardArtUrl(card: CardDefinition): string | null {
+  return card.artUrl
 }
