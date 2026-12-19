@@ -22,6 +22,7 @@ import {
   submitGuess,
   toggleSelect,
 } from './game/engine'
+import { countLabel } from './game/format'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { buildShareText, resultTitle } from './game/share'
 import {
@@ -388,7 +389,11 @@ export default function App() {
                         {record?.completed ? '✓ ' : ''}
                         {item.id}. {item.name}
                       </strong>
-                      <span>{record?.completed ? `${record.mistakes} mistakes · ${record.hints} hints` : 'Ready to play'}</span>
+                      <span>
+                        {record?.completed
+                          ? `${countLabel(record.mistakes, 'mistake')} · ${countLabel(record.hints, 'hint')}`
+                          : 'Ready to play'}
+                      </span>
                     </div>
                     <div className="badge">{record ? starsLabel(record.stars) : '☆☆☆'}</div>
                   </button>

@@ -41,7 +41,65 @@ describe('handcrafted Goa puzzles', () => {
         expect(word.length).toBeGreaterThanOrEqual(2)
         expect(word.length).toBeLessThanOrEqual(MAX_WORD_LENGTH)
         expect(word.split(' ').length).toBeLessThanOrEqual(MAX_WORD_TOKENS)
+        expect(word).not.toBe('KANKON')
+        expect(word).not.toBe('ROZ OMELETTE')
       }
+    }
+  })
+
+  it('opens with an all-of-Goa Puzzle #1 and covers Hindu, hinterland, and market Goa', () => {
+    const opener = PUZZLES[0]
+    expect(opener.name).toBe('Welcome to Goa')
+    expect(opener.categories.map((category) => category.title)).toEqual([
+      'Goa Beaches',
+      'Goan Food',
+      'Festivals',
+      'Everyday Goa',
+    ])
+
+    const corpus = new Set(PUZZLES.flatMap((puzzle) => puzzle.categories.flatMap((category) => [...category.words])))
+    for (const word of [
+      'KHATKHATE',
+      'PATOLEO',
+      'HOOMAN',
+      'BHAJI PAV',
+      'SOLKADI',
+      'AMBADE',
+      'FISH THALI',
+      'MODAK',
+      'NEVRI',
+      'SHEERA',
+      'POHA',
+      'MANGESHI',
+      'SHANTADURGA',
+      'CHAVATH',
+      'NARKASUR',
+      'SHIGMO',
+      'ZATRA',
+      'SAO JOAO',
+      'CARNAVAL',
+      'PONDA',
+      'DUDHSAGAR',
+      'CHORLA',
+      'SPICE FARM',
+      'DIVAR',
+      'CHORAO',
+      'SALIM ALI',
+      'NETRAVALI',
+      'COTIGAO',
+      'MAPUSA MARKET',
+      'ANJUNA FLEA',
+      'PANJIM',
+      'MARGAO',
+      'VASCO',
+      'BICHOLIM',
+      'CANACONA',
+      'ROSS OMELETTE',
+      'CHORIS PAV',
+      'POLI',
+      'SANNA',
+    ]) {
+      expect(corpus.has(word)).toBe(true)
     }
   })
 })

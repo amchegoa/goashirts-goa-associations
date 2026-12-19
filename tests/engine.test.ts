@@ -12,10 +12,10 @@ import { getPuzzleById } from '../src/game/puzzles'
 import type { GameState } from '../src/game/types'
 
 const puzzle = getPuzzleById(1)
-const breads = [...puzzle.categories[0].words]
-const pork = [...puzzle.categories[1].words]
-const curries = [...puzzle.categories[2].words]
-const shack = [...puzzle.categories[3].words]
+const beaches = [...puzzle.categories[0].words]
+const food = [...puzzle.categories[1].words]
+const festivals = [...puzzle.categories[2].words]
+const everyday = [...puzzle.categories[3].words]
 
 function selectWords(state: GameState, words: string[]): GameState {
   return words.reduce((current, word) => toggleSelect(current, word), state)
@@ -47,10 +47,10 @@ describe('game engine', () => {
 
   it('accepts an exact category match and solves it', () => {
     let game = createGame(puzzle, 'exact')
-    game = selectWords(game, breads)
+    game = selectWords(game, beaches)
     game = submitGuess(puzzle, game)
     expect(game.solved).toHaveLength(1)
-    expect(game.solved[0].title).toBe('Goan Breads')
+    expect(game.solved[0].title).toBe('Goa Beaches')
     expect(game.remaining).toHaveLength(12)
     expect(game.mistakes).toBe(0)
     expect(game.guesses[0].correct).toBe(true)
@@ -59,7 +59,7 @@ describe('game engine', () => {
 
   it('reports one away on a 3/4 guess and costs a mistake', () => {
     let game = createGame(puzzle, 'one-away')
-    game = selectWords(game, [breads[0], breads[1], breads[2], pork[0]])
+    game = selectWords(game, [beaches[0], beaches[1], beaches[2], food[0]])
     game = submitGuess(puzzle, game)
     expect(game.toast).toBe('One away!')
     expect(game.mistakes).toBe(1)
@@ -69,7 +69,7 @@ describe('game engine', () => {
 
   it('does not cost a mistake for a repeated guess', () => {
     let game = createGame(puzzle, 'dup')
-    const miss = [breads[0], pork[0], curries[0], shack[0]]
+    const miss = [beaches[0], food[0], festivals[0], everyday[0]]
     game = selectWords(game, miss)
     game = submitGuess(puzzle, game)
     expect(game.mistakes).toBe(1)
@@ -87,14 +87,14 @@ describe('game engine', () => {
     let game = createGame(puzzle, 'hint')
     game = applyHint(puzzle, game)
     expect(game.hintLevel).toBe(1)
-    expect(game.hintTitle).toBe('Goan Breads')
+    expect(game.hintTitle).toBe('Goa Beaches')
     expect(game.hintWords).toEqual([])
     expect(game.hintsUsed).toBe(1)
 
     game = applyHint(puzzle, game)
     expect(game.hintLevel).toBe(2)
     expect(game.hintWords).toHaveLength(2)
-    expect(game.hintWords.every((word) => breads.includes(word))).toBe(true)
+    expect(game.hintWords.every((word) => beaches.includes(word))).toBe(true)
     expect(game.hintsUsed).toBe(2)
 
     game = applyHint(puzzle, game)
@@ -104,7 +104,7 @@ describe('game engine', () => {
 
   it('wins after four correct groups', () => {
     let game = createGame(puzzle, 'win')
-    for (const group of [breads, pork, curries, shack]) {
+    for (const group of [beaches, food, festivals, everyday]) {
       game = selectWords(game, group)
       game = submitGuess(puzzle, game)
     }
@@ -117,10 +117,10 @@ describe('game engine', () => {
   it('loses after four mistakes and reveals remaining categories', () => {
     let game = createGame(puzzle, 'loss')
     const misses = [
-      [breads[0], pork[0], curries[0], shack[0]],
-      [breads[1], pork[1], curries[1], shack[1]],
-      [breads[2], pork[2], curries[2], shack[2]],
-      [breads[3], pork[3], curries[3], shack[3]],
+      [beaches[0], food[0], festivals[0], everyday[0]],
+      [beaches[1], food[1], festivals[1], everyday[1]],
+      [beaches[2], food[2], festivals[2], everyday[2]],
+      [beaches[3], food[3], festivals[3], everyday[3]],
     ]
     for (const miss of misses) {
       game = deselectAll(game)

@@ -5,10 +5,10 @@ const BASE = process.env.PREVIEW_URL ?? 'http://127.0.0.1:4173'
 const OUT = '/opt/cursor/artifacts'
 
 const PUZZLE_1 = {
-  breads: ['POEE', 'PAV', 'UNDE', 'KANKON'],
-  pork: ['SORPOTEL', 'VINDALOO', 'CHORIS', 'BALCHAO'],
-  curries: ['XACUTI', 'CAFREAL', 'RECHEADO', 'CALDIN'],
-  shack: ['CHORIS PAV', 'ROZ OMELETTE', 'FISH THALI', 'PRAWN FRY'],
+  beaches: ['PALOLEM', 'ANJUNA', 'CALANGUTE', 'MORJIM'],
+  food: ['FISH THALI', 'SOLKADI', 'KHATKHATE', 'BHAJI PAV'],
+  festivals: ['SHIGMO', 'NARKASUR', 'SAO JOAO', 'CARNAVAL'],
+  everyday: ['SUSEGAD', 'SCOOTER', 'PAACH MINTAN', 'SHACK'],
 }
 
 async function dismissHowTo(page) {
@@ -61,14 +61,14 @@ async function main() {
   await assertNoScroll(page, 'iphone-initial')
   await page.screenshot({ path: `${OUT}/iphone_initial_board.png` })
 
-  await solveGroup(page, PUZZLE_1.breads)
-  await solveGroup(page, PUZZLE_1.pork)
+  await solveGroup(page, PUZZLE_1.beaches)
+  await solveGroup(page, PUZZLE_1.food)
   await page.getByRole('button', { name: 'Hint' }).click()
   await page.locator('.hint-strip').waitFor()
   await page.getByRole('button', { name: 'Hint' }).click()
   await page.locator('.tile.hinted').first().waitFor()
   await page.waitForTimeout(1500)
-  await tapWords(page, ['XACUTI', 'CAFREAL', 'RECHEADO', 'CHORIS PAV'])
+  await tapWords(page, ['SHIGMO', 'NARKASUR', 'SAO JOAO', 'SUSEGAD'])
   await page.getByRole('button', { name: 'Submit' }).click()
   await page.getByText('One away!').waitFor()
   await page.waitForTimeout(150)
@@ -76,8 +76,8 @@ async function main() {
   await page.screenshot({ path: `${OUT}/iphone_midgame_one_away_hint.png` })
 
   await page.getByRole('button', { name: 'Deselect' }).click()
-  await solveGroup(page, PUZZLE_1.curries)
-  await solveGroup(page, PUZZLE_1.shack)
+  await solveGroup(page, PUZZLE_1.festivals)
+  await solveGroup(page, PUZZLE_1.everyday)
   await page.getByText('Share on WhatsApp / Copy Result').waitFor()
   await page.screenshot({ path: `${OUT}/iphone_win_results.png` })
 

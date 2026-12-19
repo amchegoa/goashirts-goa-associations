@@ -37,10 +37,10 @@ describe('IST daily puzzle selection', () => {
 
 describe('share text and results copy', () => {
   const guesses: GuessRow[] = [
-    { words: ['POEE', 'PAV', 'UNDE', 'KANKON'], difficulties: [1, 1, 1, 1], correct: true },
-    { words: ['SORPOTEL', 'VINDALOO', 'CHORIS', 'BALCHAO'], difficulties: [2, 2, 2, 2], correct: true },
-    { words: ['XACUTI', 'CAFREAL', 'RECHEADO', 'CALDIN'], difficulties: [3, 3, 3, 3], correct: true },
-    { words: ['CHORIS PAV', 'ROZ OMELETTE', 'FISH THALI', 'PRAWN FRY'], difficulties: [4, 4, 4, 4], correct: true },
+    { words: ['PALOLEM', 'ANJUNA', 'CALANGUTE', 'MORJIM'], difficulties: [1, 1, 1, 1], correct: true },
+    { words: ['FISH THALI', 'SOLKADI', 'KHATKHATE', 'BHAJI PAV'], difficulties: [2, 2, 2, 2], correct: true },
+    { words: ['SHIGMO', 'NARKASUR', 'SAO JOAO', 'CARNAVAL'], difficulties: [3, 3, 3, 3], correct: true },
+    { words: ['SUSEGAD', 'SCOOTER', 'PAACH MINTAN', 'SHACK'], difficulties: [4, 4, 4, 4], correct: true },
   ]
 
   it('builds the emoji grid from guess difficulties', () => {
