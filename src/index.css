@@ -1372,6 +1372,11 @@ button { cursor: pointer; }
 }
 
 .podium-slot.place-1 strong,
+.podium-slot.place-1.you strong {
+  background: transparent;
+  color: #FAF6EC;
+}
+
 .podium-slot.place-1 .streak-flame { color: var(--ivory); }
 
 .podium-slot.place-1 .goa-avatar {
