@@ -4,7 +4,7 @@
 @import '@fontsource/plus-jakarta-sans/800.css';
 
 :root {
-  --canvas: #F3F6FA;
+  --canvas: #F4F7FB;
   --surface: #FFFFFF;
   --ivory: #F8FAFC;
   --border: rgba(15, 23, 42, 0.08);
@@ -50,7 +50,7 @@ html, body, #root {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--canvas);
+  background: #EEF2FF;
 }
 
 button, a, input { font: inherit; }
@@ -67,7 +67,21 @@ button { cursor: pointer; }
 
 .app-shell.day,
 .app-shell.dusk {
-  background: var(--canvas);
+  background:
+    radial-gradient(46% 38% at 6% 4%, rgba(99, 102, 241, 0.20), transparent 68%),
+    radial-gradient(40% 34% at 94% 36%, rgba(45, 212, 191, 0.16), transparent 70%),
+    radial-gradient(38% 32% at 10% 92%, rgba(251, 113, 133, 0.15), transparent 72%),
+    linear-gradient(148deg, #EEF2FF 0%, #F4F7FB 42%, #ECFDF5 74%, #EFF6FF 100%);
+}
+
+.app-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.18) 0.7px, transparent 0.75px);
+  background-size: 24px 24px;
 }
 
 .confetti {
@@ -93,11 +107,13 @@ button { cursor: pointer; }
 .topbar {
   position: relative;
   z-index: 24;
-  background: #FFFFFF;
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 18px;
   padding: 8px 10px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .header {
@@ -198,6 +214,11 @@ button { cursor: pointer; }
   justify-content: flex-start;
   min-height: 40px;
   padding: 0 12px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
 .account-name {
@@ -297,8 +318,8 @@ button { cursor: pointer; }
 
 .icon-btn { width: 44px; padding: 0; }
 
-.meta, .board, .panel, .actions, .coach {
-  background: #FFFFFF;
+.panel, .coach {
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
 }
@@ -310,6 +331,10 @@ button { cursor: pointer; }
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  background: linear-gradient(180deg, #0F172A, #1E293B);
+  color: #FFFFFF;
+  border: 1px solid rgba(248, 250, 252, 0.1);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
 }
 
 .meta-kicker {
@@ -317,7 +342,7 @@ button { cursor: pointer; }
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: #CBD5E1;
 }
 
 .meta-title-row {
@@ -333,7 +358,12 @@ button { cursor: pointer; }
   letter-spacing: -0.03em;
   font-size: 20px;
   line-height: 1.1;
+  color: #FFFFFF;
 }
+
+.meta .grade-easy { background: #34D399; color: #064E3B; }
+.meta .grade-moderate { background: #38BDF8; color: #082F49; }
+.meta .grade-difficult { background: #FB7185; color: #4C0519; }
 
 .grade-pill {
   display: inline-flex;
@@ -357,7 +387,7 @@ button { cursor: pointer; }
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: #CBD5E1;
 }
 
 .shells { display: flex; gap: 5px; justify-content: flex-end; margin-top: 4px; }
@@ -366,13 +396,13 @@ button { cursor: pointer; }
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--rose);
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+  background: #FB7185;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 10px rgba(251, 113, 133, 0.72);
 }
 
 .shell.spent {
   background: transparent;
-  border: 1.5px solid rgba(15, 23, 42, 0.28);
+  border: 1.5px solid rgba(248, 250, 252, 0.38);
   box-shadow: none;
 }
 
@@ -381,11 +411,25 @@ button { cursor: pointer; }
   min-height: 0;
   margin-top: 8px;
   border-radius: 22px;
-  padding: 8px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow: auto;
+  background: rgba(15, 23, 42, 0.055);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.board-prompt {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #475569;
 }
 
 .banners { display: flex; flex-direction: column; gap: 6px; }
@@ -428,18 +472,20 @@ button { cursor: pointer; }
 
 .tile {
   height: 82px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-bottom: 3px solid #CBD5E1;
   border-radius: var(--radius-tile);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow);
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
   padding: 8px 4px;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.18;
+  text-transform: uppercase;
 }
 
 .tile span {
@@ -457,19 +503,26 @@ button { cursor: pointer; }
 .tile-xs { font-size: 11.5px; letter-spacing: -0.03em; }
 
 .tile:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #CBD5E1, 0 4px 8px rgba(15, 23, 42, 0.08);
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .tile.selected {
-  background: var(--indigo);
+  background: linear-gradient(180deg, #4F46E5, #4338CA);
   color: #FFFFFF;
   border-color: #4338CA;
-  box-shadow: 0 3px 0 #3730A3, 0 0 0 3px rgba(79, 70, 229, 0.22), 0 10px 16px rgba(15, 23, 42, 0.12);
-  transform: translateY(-3px);
+  border-bottom-color: #312E81;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2), 0 10px 20px rgba(79, 70, 229, 0.28);
+  transform: translateY(-2px);
 }
 
-.tile.hinted { box-shadow: 0 0 0 3px var(--indigo); }
+.tile.selected:active {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+.tile.hinted { box-shadow: 0 0 0 3px var(--indigo), 0 6px 14px rgba(15, 23, 42, 0.08); }
 
 .tile.flying { animation: fly-merge 500ms ease forwards; }
 
@@ -527,12 +580,17 @@ button { cursor: pointer; }
 }
 
 .actions {
-  margin-top: auto;
+  margin-top: 12px;
   border-radius: 18px;
   padding: 8px;
   display: grid;
   grid-template-columns: 1fr 1fr 1.1fr 1.2fr;
   gap: 6px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .action-btn, .ghost-btn, .primary-btn, .secondary-btn {
@@ -550,18 +608,31 @@ button { cursor: pointer; }
   width: 100%;
 }
 .primary-btn, .action-btn.submit { background: var(--ink); color: var(--ivory); border: 0; }
+.action-btn.submit {
+  background: linear-gradient(180deg, #4F46E5, #4338CA);
+  color: #FFFFFF;
+  box-shadow: 0 6px 14px rgba(79, 70, 229, 0.28);
+}
 .action-btn:disabled, .primary-btn:disabled { opacity: 0.4; }
+.action-btn.submit:disabled {
+  opacity: 1;
+  background: #E2E8F0;
+  color: #64748B;
+  box-shadow: none;
+}
 
 .tabbar {
-  margin-top: 8px;
+  margin-top: auto;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  background: #FFFFFF;
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 18px;
   padding: 6px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .tabbar button {
@@ -589,7 +660,7 @@ button { cursor: pointer; }
 .levels-link {
   border: 0;
   background: transparent;
-  color: var(--ink-soft);
+  color: #CBD5E1;
   font-size: 11px;
   font-weight: 800;
   padding: 0;
@@ -1820,7 +1891,7 @@ h1, h2, h3, .meta-title, .panel h2, .modal h2, .invite-hero h2, .result-modal h2
   background: var(--surface);
 }
 
-.meta, .board, .panel, .actions, .coach, .topbar, .tabbar {
+.panel, .coach {
   border-color: var(--border);
 }
 

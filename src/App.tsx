@@ -892,6 +892,9 @@ export default function App() {
             </section>
 
             <section className="board">
+              {game.status === 'playing' && (
+                <p className="board-prompt">Group 4 connected Goa words</p>
+              )}
               {game.solved.length > 0 && (
                 <div className="banners">
                   {game.solved.map((category) => (
