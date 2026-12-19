@@ -736,9 +736,15 @@ export default function App() {
       <main className="app">
         <header className="topbar">
           <div className="header">
-            <a className="wordmark" href="https://goashirts.com" target="_blank" rel="noreferrer">
-              <img src="/goashirts-logo.png" alt="goashirts" />
-            </a>
+            <div className="header-brand">
+              <a className="wordmark" href="https://goashirts.com" target="_blank" rel="noreferrer">
+                <img src="/goashirts-logo.png" alt="goashirts" />
+              </a>
+              <span className="header-game">
+                <img src="/logos/goa-grid.png?v=1" alt="" />
+                <span>Goa Grid</span>
+              </span>
+            </div>
             <div className="header-actions">
               {profile && (
                 <span className="coins-pill" aria-label={`${profile.coins} coins`}>
@@ -932,7 +938,10 @@ export default function App() {
 
         {tab === 'games' && (
           <section className="panel games-hub">
-            <h2>goashirts Games</h2>
+            <div className="hub-brand">
+              <img src="/logos/goashirts-games.png?v=1" alt="" />
+              <h2>goashirts Games</h2>
+            </div>
             <div className="hub-player">
               <div className="hub-player-head">
                 <GoaAvatar avatarId={profile?.avatarId ?? 'crab'} size={48} />
@@ -977,8 +986,13 @@ export default function App() {
             </div>
 
             <article className="game-card live">
-              <div className="game-card-kicker">Play Now</div>
-              <h3>Goa Grid</h3>
+              <div className="game-card-head">
+                <img className="game-logo" src="/logos/goa-grid.png?v=1" alt="" />
+                <div>
+                  <div className="game-card-kicker">Play Now</div>
+                  <h3>Goa Grid</h3>
+                </div>
+              </div>
               <p>{dailyPuzzle.name}</p>
               <div className="game-card-meta">
                 <GradePill grade={dailyPuzzle.difficulty_grade} />
@@ -990,13 +1004,23 @@ export default function App() {
             </article>
 
             <article className="game-card soon" aria-disabled="true">
-              <div className="soon-badge">Coming Soon</div>
-              <h3>Goa Daily Crossword</h3>
+              <div className="game-card-head">
+                <img className="game-logo" src="/logos/goa-crossword.png?v=1" alt="" />
+                <div>
+                  <div className="soon-badge">Coming Soon</div>
+                  <h3>Goa Daily Crossword</h3>
+                </div>
+              </div>
               <p>Bite-sized Goan mini crosswords</p>
             </article>
             <article className="game-card soon" aria-disabled="true">
-              <div className="soon-badge">Coming Soon</div>
-              <h3>Goa Word Trip</h3>
+              <div className="game-card-head">
+                <img className="game-logo" src="/logos/goa-word-trip.png?v=1" alt="" />
+                <div>
+                  <div className="soon-badge">Coming Soon</div>
+                  <h3>Goa Word Trip</h3>
+                </div>
+              </div>
               <p>Swipe letters across coastal stages</p>
             </article>
 
@@ -1108,10 +1132,11 @@ export default function App() {
             {googleNeedsUsername ? (
               <>
                 <h2>Pick your @username & avatar</h2>
-                <p>Finish creating your verified Google account for Goa Grid.</p>
+                <p>Finish creating your verified Google account for Goa Grid. Use 3–14 lowercase characters (a-z, 0-9, _).</p>
                 <div className="auth-form">
                   <input
-                    placeholder="@username"
+                    placeholder="@username · 3–14"
+                    maxLength={14}
                     value={authForm.username}
                     onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })}
                   />
@@ -1161,7 +1186,15 @@ export default function App() {
                 <div className="auth-form">
                   <input placeholder="Email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} />
                   {authMode === 'register' && (
-                    <input placeholder="@username" value={authForm.username} onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })} />
+                    <>
+                      <input
+                        placeholder="@username · 3–14"
+                        maxLength={14}
+                        value={authForm.username}
+                        onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })}
+                      />
+                      <p className="auth-hint">3–14 lowercase characters: a-z, 0-9, _</p>
+                    </>
                   )}
                   <input placeholder="Password" type="password" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} />
                   {authMode === 'register' && (

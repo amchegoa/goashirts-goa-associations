@@ -38,15 +38,15 @@ export function suggestUsername(name: string, email: string, taken: (username: s
   let base = normalizeUsername(raw).replace(/[^a-z0-9_]/g, '')
   if (base.length < 3) base = `${base}goa`.replace(/[^a-z0-9_]/g, '')
   if (base.length < 3) base = 'goa'
-  base = base.slice(0, 20)
+  base = base.slice(0, 14)
   let candidate = base
   let n = 0
   while (!isValidUsername(candidate) || isReservedUsername(candidate) || taken(candidate)) {
     n += 1
     const suffix = String(n)
-    candidate = `${base.slice(0, Math.max(1, 20 - suffix.length))}${suffix}`
+    candidate = `${base.slice(0, Math.max(1, 14 - suffix.length))}${suffix}`
     if (n > 9999) {
-      candidate = `goa${Date.now().toString().slice(-8)}`.slice(0, 20)
+      candidate = `goa${Date.now().toString().slice(-8)}`.slice(0, 14)
       break
     }
   }

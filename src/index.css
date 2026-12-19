@@ -101,8 +101,16 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
   min-height: 40px;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .wordmark {
@@ -111,9 +119,36 @@ button { cursor: pointer; }
 
 .wordmark img {
   display: block;
-  height: 22px;
+  height: 18px;
   width: auto;
-  max-width: 148px;
+  max-width: 92px;
+}
+
+.header-game {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 0 auto;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.header-game img,
+.hub-brand img,
+.game-logo {
+  display: block;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: 0 0 auto;
+}
+
+.header-game img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
 }
 
 .header-actions {
@@ -121,7 +156,7 @@ button { cursor: pointer; }
   gap: 4px;
   align-items: center;
   justify-content: flex-end;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
 }
 
@@ -135,7 +170,7 @@ button { cursor: pointer; }
   background: rgba(255, 248, 238, 0.7);
   color: var(--ink);
   font-weight: 800;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 
 .icon-btn,
@@ -886,6 +921,13 @@ button { cursor: pointer; }
 
 .auth-error { color: #9a3412; }
 
+.auth-hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .google-btn {
   width: 100%;
   min-height: 48px;
@@ -1063,7 +1105,34 @@ button { cursor: pointer; }
 .rules-modal .primary-btn { margin-top: 6px; }
 
 .games-hub { overflow: auto; gap: 10px; }
-.games-hub h2 { margin-bottom: 4px; }
+.games-hub h2 { margin: 0; }
+
+.hub-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.hub-brand img {
+  width: 32px;
+  height: 32px;
+}
+
+.game-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.game-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.game-card-head h3 { margin: 2px 0 0; }
 
 .hub-player {
   background: rgba(255, 253, 248, 0.88);

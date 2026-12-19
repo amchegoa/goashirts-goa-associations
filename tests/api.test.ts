@@ -79,6 +79,25 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(board.body.rows[0].holoCount).toBe(1)
   })
 
+  it('accepts a 14-character username and rejects a 15-character username', async () => {
+    const { app } = appWithStore()
+    const accepted = await request(app).post('/api/auth/register').send({
+      email: 'fourteen@example.com',
+      username: 'abcdefghijklmn',
+      password: 'susegad',
+    })
+    expect(accepted.status).toBe(200)
+    expect(accepted.body.profile.username).toBe('abcdefghijklmn')
+
+    const rejected = await request(app).post('/api/auth/register').send({
+      email: 'fifteen@example.com',
+      username: 'abcdefghijklmno',
+      password: 'susegad',
+    })
+    expect(rejected.status).toBe(400)
+    expect(rejected.body.error).toContain('3–14')
+  })
+
   it('rejects a second registration with the same username', async () => {
     const { app } = appWithStore()
     await request(app).post('/api/auth/register').send({
@@ -550,7 +569,7 @@ describe('auth, completions, cards, and leaderboard', () => {
     const pending = await request(app).post('/api/auth/google').send({ credential: 'newbie' })
     expect(pending.status).toBe(200)
     expect(pending.body.needsUsername).toBe(true)
-    expect(pending.body.suggestedUsername).toMatch(/^[a-z0-9_]{3,20}$/)
+    expect(pending.body.suggestedUsername).toMatch(/^[a-z0-9_]{3,14}$/)
 
     const created = await request(app).post('/api/auth/google').send({
       credential: 'newbie',

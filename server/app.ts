@@ -120,7 +120,7 @@ export function createApp(
       const displayName = String(req.body.displayName ?? username)
       const avatarId = String(req.body.avatarId ?? 'crab')
       if (!isValidEmail(email) || !isValidUsername(username) || password.length < 6) {
-        res.status(400).json({ error: 'Check email, @username, and a password of 6+ characters.' })
+        res.status(400).json({ error: 'Check email, a 3–14 character username (a-z, 0-9, _), and a password of 6+ characters.' })
         return
       }
       if (!canClaimUsername(username, email)) {
@@ -138,7 +138,7 @@ export function createApp(
 
       let referredByUserId: string | null = null
       const ref = normalizeUsername(String(req.body.ref ?? ''))
-      if (ref && isValidUsername(ref) && ref !== username) {
+      if (ref && ref !== username) {
         const referrer = await maybe(store.findUserByUsername(ref))
         if (referrer) referredByUserId = referrer.id
       }
@@ -271,7 +271,7 @@ export function createApp(
 
       const username = normalizeUsername(usernameRaw)
       if (!isValidUsername(username)) {
-        res.status(400).json({ error: 'Pick a username of 3–20 letters, numbers, or underscores.' })
+        res.status(400).json({ error: 'Pick a username of 3–14 lowercase characters (a-z, 0-9, _).' })
         return
       }
       if (!canClaimUsername(username, email)) {
@@ -285,7 +285,7 @@ export function createApp(
 
       let referredByUserId: string | null = null
       const ref = normalizeUsername(String(req.body.ref ?? ''))
-      if (ref && isValidUsername(ref) && ref !== username) {
+      if (ref && ref !== username) {
         const referrer = await maybe(store.findUserByUsername(ref))
         if (referrer) referredByUserId = referrer.id
       }
@@ -334,16 +334,16 @@ export function createApp(
       return
     }
     const username = normalizeUsername(String(req.body.username ?? ''))
-    if (!isValidUsername(username)) {
-      res.status(400).json({ error: 'Pick a username of 3–20 letters, numbers, or underscores.' })
-      return
-    }
-    if (username !== user.username.toLowerCase() && !canClaimUsername(username, user.email)) {
-      res.status(409).json({ error: USERNAME_RESERVED })
-      return
-    }
     if (username === user.username.toLowerCase()) {
       res.json({ profile: await profileWithRanks(userId) })
+      return
+    }
+    if (!isValidUsername(username)) {
+      res.status(400).json({ error: 'Pick a username of 3–14 lowercase characters (a-z, 0-9, _).' })
+      return
+    }
+    if (!canClaimUsername(username, user.email)) {
+      res.status(409).json({ error: USERNAME_RESERVED })
       return
     }
     const taken = await maybe(store.findUserByUsername(username))

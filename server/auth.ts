@@ -44,7 +44,7 @@ export function normalizeUsername(username: string): string {
 }
 
 export function isValidUsername(username: string): boolean {
-  return /^[a-z0-9_]{3,20}$/.test(username)
+  return /^[a-z0-9_]{3,14}$/.test(username)
 }
 
 export const RESERVED_USERNAMES = [
