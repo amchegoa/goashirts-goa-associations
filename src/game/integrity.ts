@@ -24,6 +24,13 @@ export function puzzleBankIssues(puzzles: Puzzle[]): string[] {
     const words = puzzle.categories.flatMap((category) => [...category.words])
     if (new Set(words).size !== 16) issues.push(`puzzle ${puzzle.id} has duplicate tiles`)
 
+    const labels = [puzzle.name, ...puzzle.categories.map((category) => category.title)]
+    for (const label of labels) {
+      if (/saraswat|hindu|catholic|brahmin|caste/i.test(label)) {
+        issues.push(`puzzle ${puzzle.id} uses community label "${label}"`)
+      }
+    }
+
     for (const category of puzzle.categories) {
       const previous = titles.get(category.title)
       if (previous) issues.push(`duplicate category "${category.title}" in puzzles ${previous} and ${puzzle.id}`)

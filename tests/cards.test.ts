@@ -8,6 +8,8 @@ describe('collectible cards and scoring', () => {
   it('builds a 36-card puzzle catalog plus gold milestones', () => {
     expect(PUZZLE_CARDS).toHaveLength(36)
     expect(CARD_CATALOG).toHaveLength(41)
+    expect(CARD_CATALOG.every((card) => !/saraswat|hindu|catholic|brahmin|caste/i.test(`${card.name} ${card.region} ${card.series} ${card.flavorText}`))).toBe(true)
+    expect(CARD_CATALOG.every((card) => card.artUrl === null || card.artUrl.startsWith('/'))).toBe(true)
     expect(formatSerial(42)).toBe('GS-000042')
     expect(rarityForWin(0)).toBe('holo')
     expect(rarityForWin(1)).toBe('common')

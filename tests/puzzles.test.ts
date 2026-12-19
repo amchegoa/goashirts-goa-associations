@@ -55,8 +55,9 @@ describe('handcrafted Goa puzzles', () => {
     expect(corpus.has('KANKON')).toBe(false)
   })
 
-  it('opens with an all-of-Goa Puzzle #1 and covers Hindu, hinterland, and market Goa', () => {
+  it('opens with an all-of-Goa Puzzle #1 and covers kitchen, hinterland, and market Goa', () => {
     const opener = PUZZLES[0]
+    expect(PUZZLES[1].name).toBe('Goan Kitchen')
     expect(opener.name).toBe('Welcome to Goa')
     expect(opener.categories.map((category) => category.title)).toEqual([
       'North Shore',

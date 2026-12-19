@@ -1,24 +1,89 @@
 import { PUZZLES } from './puzzles'
 import type { CardRarity } from './types'
 
+export type CardSeries = 'Coast' | 'Kitchen' | 'Heritage' | 'Monsoon' | 'Night' | 'Slang' | 'Festival' | 'Gold'
+
 export interface CardDefinition {
   cardCode: string
   cardNumber: number
   name: string
   region: string
   series: string
+  seriesKey: CardSeries
   statALabel: string
   statAValue: number
   statBLabel: string
   statBValue: number
+  vibe: number
   flavorText: string
   artTheme: 'day' | 'dusk'
+  artUrl: string | null
+  artCrop: string
   goashirtsUrl: string | null
   isGoldMilestone: boolean
   milestoneKey: string | null
 }
 
-const REGIONS = ['North Goa', 'South Goa', 'Saraswat', 'Heritage', 'Shack Life', 'goashirts Edition'] as const
+const SERIES_BY_PUZZLE: CardSeries[] = [
+  'Coast',
+  'Kitchen',
+  'Heritage',
+  'Coast',
+  'Slang',
+  'Festival',
+  'Heritage',
+  'Coast',
+  'Kitchen',
+  'Night',
+  'Kitchen',
+  'Heritage',
+  'Monsoon',
+  'Coast',
+  'Monsoon',
+  'Kitchen',
+  'Coast',
+  'Festival',
+  'Heritage',
+  'Kitchen',
+  'Coast',
+  'Kitchen',
+  'Festival',
+  'Coast',
+  'Kitchen',
+  'Night',
+  'Monsoon',
+  'Festival',
+  'Coast',
+  'Slang',
+  'Festival',
+  'Festival',
+  'Heritage',
+  'Kitchen',
+  'Night',
+  'Coast',
+]
+
+const REGION_BY_SERIES: Record<CardSeries, string> = {
+  Coast: 'Coastal',
+  Kitchen: 'Goan Kitchen',
+  Heritage: 'Heritage',
+  Monsoon: 'Monsoon',
+  Night: 'Shack Life',
+  Slang: 'Konkani',
+  Festival: 'Festival',
+  Gold: 'Gold',
+}
+
+const CROPS: Record<CardSeries, string[]> = {
+  Coast: ['center 62%', 'left 70%', 'right 58%', 'center 48%'],
+  Kitchen: ['center 78%', 'left 82%', 'right 74%'],
+  Heritage: ['center 28%', 'left 34%', 'right 30%'],
+  Monsoon: ['center 40%', 'left 46%', 'right 42%'],
+  Night: ['center 70%', 'left 64%', 'right 68%'],
+  Slang: ['center 52%', 'left 50%'],
+  Festival: ['center 36%', 'right 44%', 'left 38%'],
+  Gold: ['center 55%'],
+}
 
 const FLAVORS = [
   'Packed for the ferry, opened before the tide turns.',
@@ -29,25 +94,37 @@ const FLAVORS = [
   'Trade-ready, sun-warmed, and slightly sandy.',
 ]
 
-function regionForPuzzle(id: number): string {
-  return REGIONS[(id - 1) % REGIONS.length]
+function seriesForPuzzle(id: number): CardSeries {
+  return SERIES_BY_PUZZLE[id - 1] ?? 'Coast'
+}
+
+function cropFor(series: CardSeries, id: number): string {
+  const crops = CROPS[series]
+  return crops[(id - 1) % crops.length]
 }
 
 export const PUZZLE_CARDS: CardDefinition[] = PUZZLES.map((puzzle, index) => {
-  const region = regionForPuzzle(puzzle.id)
+  const seriesKey = seriesForPuzzle(puzzle.id)
+  const region = REGION_BY_SERIES[seriesKey]
+  const statAValue = 70 + ((puzzle.id * 7) % 26)
+  const statBValue = 62 + ((puzzle.id * 5) % 31)
   return {
     cardCode: `GS-P${String(puzzle.id).padStart(2, '0')}`,
     cardNumber: puzzle.id,
     name: puzzle.name,
     region,
-    series: 'Goa Associations',
-    statALabel: 'SUSEGAD',
-    statAValue: 70 + ((puzzle.id * 7) % 26),
-    statBLabel: index % 2 === 0 ? 'SPICE' : 'TIDE',
-    statBValue: 62 + ((puzzle.id * 5) % 31),
+    series: seriesKey,
+    seriesKey,
+    statALabel: 'Susegad Drift',
+    statAValue,
+    statBLabel: index % 2 === 0 ? 'Spice Kick' : 'Tide Pull',
+    statBValue,
+    vibe: Math.round((statAValue + statBValue) / 2),
     flavorText: FLAVORS[index % FLAVORS.length],
-    artTheme: puzzle.id % 2 === 0 ? 'day' : 'dusk',
-    goashirtsUrl: region === 'goashirts Edition' ? 'https://goashirts.com' : null,
+    artTheme: seriesKey === 'Night' || seriesKey === 'Monsoon' || seriesKey === 'Festival' || puzzle.id % 2 === 1 ? 'dusk' : 'day',
+    artUrl: null,
+    artCrop: cropFor(seriesKey, puzzle.id),
+    goashirtsUrl: puzzle.id === 10 || puzzle.id === 35 ? 'https://goashirts.com' : null,
     isGoldMilestone: false,
     milestoneKey: null,
   }
@@ -58,14 +135,18 @@ export const GOLD_CARDS: CardDefinition[] = [
     cardCode: 'GS-GOLD-CH1',
     cardNumber: 101,
     name: 'North Chapter Gold',
-    region: 'North Goa',
+    region: 'Coastal',
     series: 'Chapter Gold',
-    statALabel: 'SUSEGAD',
+    seriesKey: 'Gold',
+    statALabel: 'Susegad Drift',
     statAValue: 96,
-    statBLabel: 'SPICE',
+    statBLabel: 'Spice Kick',
     statBValue: 88,
+    vibe: 95,
     flavorText: 'Twelve boards cleared. The first gold crown is yours.',
     artTheme: 'dusk',
+    artUrl: null,
+    artCrop: 'center 58%',
     goashirtsUrl: null,
     isGoldMilestone: true,
     milestoneKey: 'chapter-1',
@@ -74,14 +155,18 @@ export const GOLD_CARDS: CardDefinition[] = [
     cardCode: 'GS-GOLD-CH2',
     cardNumber: 102,
     name: 'Heartland Chapter Gold',
-    region: 'Saraswat',
+    region: 'Goan Kitchen',
     series: 'Chapter Gold',
-    statALabel: 'SUSEGAD',
+    seriesKey: 'Gold',
+    statALabel: 'Susegad Drift',
     statAValue: 94,
-    statBLabel: 'SPICE',
+    statBLabel: 'Spice Kick',
     statBValue: 91,
+    vibe: 94,
     flavorText: 'Temples, kitchens, and river roads, all in gold.',
     artTheme: 'day',
+    artUrl: null,
+    artCrop: 'center 32%',
     goashirtsUrl: null,
     isGoldMilestone: true,
     milestoneKey: 'chapter-2',
@@ -90,14 +175,18 @@ export const GOLD_CARDS: CardDefinition[] = [
     cardCode: 'GS-GOLD-CH3',
     cardNumber: 103,
     name: 'South Chapter Gold',
-    region: 'South Goa',
+    region: 'Coastal',
     series: 'Chapter Gold',
-    statALabel: 'SUSEGAD',
+    seriesKey: 'Gold',
+    statALabel: 'Susegad Drift',
     statAValue: 97,
-    statBLabel: 'TIDE',
+    statBLabel: 'Tide Pull',
     statBValue: 93,
+    vibe: 96,
     flavorText: 'The last twelve beaches signed this one in gold.',
     artTheme: 'dusk',
+    artUrl: null,
+    artCrop: 'center 68%',
     goashirtsUrl: null,
     isGoldMilestone: true,
     milestoneKey: 'chapter-3',
@@ -108,12 +197,16 @@ export const GOLD_CARDS: CardDefinition[] = [
     name: 'Susegad Legend',
     region: 'Shack Life',
     series: 'Streak Gold',
-    statALabel: 'SUSEGAD',
+    seriesKey: 'Gold',
+    statALabel: 'Susegad Drift',
     statAValue: 99,
-    statBLabel: 'STREAK',
+    statBLabel: 'Streak Glow',
     statBValue: 7,
+    vibe: 99,
     flavorText: 'Seven daily sunsets. The legend stays unhurried.',
     artTheme: 'dusk',
+    artUrl: null,
+    artCrop: 'center 48%',
     goashirtsUrl: null,
     isGoldMilestone: true,
     milestoneKey: 'streak-7',
@@ -124,12 +217,16 @@ export const GOLD_CARDS: CardDefinition[] = [
     name: 'Goa Grandmaster',
     region: 'goashirts Edition',
     series: 'Grandmaster',
-    statALabel: 'SUSEGAD',
+    seriesKey: 'Gold',
+    statALabel: 'Susegad Drift',
     statAValue: 100,
-    statBLabel: 'SPICE',
+    statBLabel: 'Spice Kick',
     statBValue: 100,
+    vibe: 100,
     flavorText: 'All 36 boards. Wear this vibe to goashirts.com.',
     artTheme: 'dusk',
+    artUrl: null,
+    artCrop: 'center 50%',
     goashirtsUrl: 'https://goashirts.com',
     isGoldMilestone: true,
     milestoneKey: 'all-36',
@@ -176,4 +273,15 @@ export function rarityLabel(rarity: CardRarity): string {
   if (rarity === 'gold') return 'Gold Card'
   if (rarity === 'holo') return 'Holo Rare'
   return 'Common'
+}
+
+export function rarityStars(rarity: CardRarity): string {
+  if (rarity === 'gold') return '★★★ GOLD'
+  if (rarity === 'holo') return '★★ HOLO'
+  return '★'
+}
+
+export function cardArtUrl(card: CardDefinition): string {
+  if (card.artUrl) return card.artUrl
+  return card.artTheme === 'dusk' ? '/assets/goa-dusk.jpg' : '/assets/goa-day.jpg'
 }

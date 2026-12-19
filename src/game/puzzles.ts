@@ -13,7 +13,7 @@ export const PUZZLES: Puzzle[] = [
   },
   {
     id: 2,
-    name: 'Saraswat Kitchen',
+    name: 'Goan Kitchen',
     categories: [
       { title: 'Home Curries', difficulty: 1, words: ['HOOMAN', 'AMBADE', 'TONAK', 'KISMUR'] },
       { title: 'Festival Sweets', difficulty: 2, words: ['MODAK', 'SHEERA', 'PATOLEO', 'MANOI'] },
@@ -55,7 +55,7 @@ export const PUZZLES: Puzzle[] = [
     id: 6,
     name: 'Festival Year',
     categories: [
-      { title: 'Hindu Calendar', difficulty: 1, words: ['SHIGMO', 'CHAVATH', 'NARKASUR', 'ZATRA'] },
+      { title: 'Goan Festivals', difficulty: 1, words: ['SHIGMO', 'CHAVATH', 'NARKASUR', 'ZATRA'] },
       { title: 'Shared Merriment', difficulty: 2, words: ['SAO JOAO', 'CARNAVAL', 'BONDERAM', 'CHRISTMAS'] },
       { title: 'Chavath Prep', difficulty: 3, words: ['MODAK', 'AARTI', 'IDOL', 'GARLAND'] },
       { title: 'Street Parade', difficulty: 4, words: ['FLOAT', 'DRUM', 'FLAG', 'COLOUR'] },
@@ -86,7 +86,7 @@ export const PUZZLES: Puzzle[] = [
     name: 'Sweet Goa',
     categories: [
       { title: 'Christmas Tray', difficulty: 1, words: ['BEBINKA', 'DODOL', 'SERRADURA', 'BAATH'] },
-      { title: 'Hindu Sweets', difficulty: 2, words: ['NEVRI', 'SHEERA', 'PATOLEO', 'MODAK'] },
+      { title: 'Festive Sweets', difficulty: 2, words: ['NEVRI', 'SHEERA', 'PATOLEO', 'MODAK'] },
       { title: 'Sweet Pantry', difficulty: 3, words: ['JAGGERY', 'CASHEW', 'GHEE', 'COCONUT'] },
       { title: 'Bakery Case', difficulty: 4, words: ['POEE', 'POLI', 'SANNA', 'KAKON'] },
     ],
@@ -215,8 +215,8 @@ export const PUZZLES: Puzzle[] = [
     id: 22,
     name: 'All Of Goa Plate',
     categories: [
-      { title: 'Catholic Classics', difficulty: 1, words: ['VINDALOO', 'SORPOTEL', 'CHORIZO', 'BALCHAO'] },
-      { title: 'Saraswat Classics', difficulty: 2, words: ['KHATKHATE', 'HOOMAN', 'AMBADE', 'PATOLEO'] },
+      { title: 'Tavern Classics', difficulty: 1, words: ['VINDALOO', 'SORPOTEL', 'CHORIZO', 'BALCHAO'] },
+      { title: 'Kitchen Classics', difficulty: 2, words: ['KHATKHATE', 'HOOMAN', 'AMBADE', 'PATOLEO'] },
       { title: 'Kokum Line', difficulty: 3, words: ['SOLKADI', 'KOKUM', 'AMSOL', 'AMBOTIK'] },
       { title: 'Coconut Dishes', difficulty: 4, words: ['XACUTI', 'BEBINKA', 'DODOL', 'FOGAD'] },
     ],

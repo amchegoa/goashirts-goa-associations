@@ -166,7 +166,7 @@ button { cursor: pointer; }
 }
 
 .board {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   margin-top: 8px;
   border-radius: 22px;
@@ -264,7 +264,7 @@ button { cursor: pointer; }
 .grid.shake .tile.selected { animation: shake 380ms ease; }
 
 .pack-strip {
-  margin-top: auto;
+  margin-top: 8px;
   border-radius: 16px;
   padding: 10px 12px;
   display: flex;
@@ -315,7 +315,7 @@ button { cursor: pointer; }
 }
 
 .actions {
-  margin-top: 8px;
+  margin-top: auto;
   border-radius: 18px;
   padding: 8px;
   display: grid;
@@ -433,100 +433,205 @@ button { cursor: pointer; }
 .level-card strong, .rank-row strong { display: block; }
 .level-card span, .rank-row span { font-size: 12px; color: var(--ink-soft); font-weight: 700; }
 
-.binder-slot { padding: 6px; background: transparent; }
+.binder-slot { padding: 4px; background: transparent; }
 
-.collectible {
+.tcg-card {
   position: relative;
   width: 100%;
-  min-height: 280px;
-  border-radius: 18px;
-  padding: 10px;
-  background: linear-gradient(180deg, #fff8ee, #f3e0c0);
-  box-shadow: 0 16px 30px rgba(36, 25, 16, 0.22);
-  overflow: hidden;
+  aspect-ratio: 5 / 7;
+  border-radius: 16px;
+  padding: 7px;
+  background: linear-gradient(160deg, #f7f1e4, #cfc3ae 42%, #efe6d4);
+  box-shadow: 0 16px 30px rgba(36, 25, 16, 0.24), inset 0 0 0 1px rgba(255,255,255,0.7);
   transform-style: preserve-3d;
   transition: transform 80ms linear;
 }
 
-.collectible.compact { min-height: 210px; padding: 8px; }
-.collectible.mystery {
-  background: linear-gradient(180deg, #3f332b, #241910);
-  color: #f6e7cf;
+.tcg-card.rarity-holo {
+  background:
+    linear-gradient(135deg, #ffd6f0, #b8fff2, #fff3b0, #c7d2fe, #ffd6f0);
+  box-shadow: 0 16px 32px rgba(88, 28, 135, 0.28), inset 0 0 0 1px rgba(255,255,255,0.8);
+}
+
+.tcg-card.rarity-gold {
+  background: linear-gradient(160deg, #fff1b8, #d4a017 38%, #f6d365 62%, #8a5a00);
+  box-shadow: 0 16px 32px rgba(146, 64, 14, 0.32), inset 0 0 0 1px #fff4c2;
+}
+
+.tcg-frame {
+  position: relative;
+  height: 100%;
+  border-radius: 11px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fffaf1, #f4e6cc);
+  box-shadow: inset 0 0 0 2px rgba(120, 84, 40, 0.28);
+}
+
+.tcg-card.rarity-gold .tcg-frame {
+  background: linear-gradient(180deg, #fff6d2, #f0d48a);
+  box-shadow: inset 0 0 0 2px rgba(122, 78, 8, 0.45);
+}
+
+.tcg-card.mystery {
   display: grid;
   place-items: center;
+  background: linear-gradient(180deg, #3f332b, #241910);
+  color: #f6e7cf;
 }
 
 .mystery-mark { font-size: 42px; font-family: Fraunces, Georgia, serif; }
-.mystery-name { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.mystery-name { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 
 .card-sheen {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 40%), rgba(255,255,255,0.45), transparent 42%);
+  z-index: 3;
+  background: radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 40%), rgba(255,255,255,0.5), transparent 42%);
   mix-blend-mode: screen;
 }
 
 .rarity-holo .card-sheen {
   background:
-    radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 40%), rgba(255,255,255,0.55), transparent 40%),
-    linear-gradient(120deg, rgba(244,114,182,0.28), rgba(94,234,212,0.28), rgba(129,140,248,0.28));
-}
-
-.rarity-gold {
-  background: linear-gradient(180deg, #ffe9a8, #d4a017);
+    radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 40%), rgba(255,255,255,0.62), transparent 38%),
+    linear-gradient(115deg, rgba(244,114,182,0.28), rgba(94,234,212,0.22), rgba(129,140,248,0.28), rgba(253,224,71,0.2));
 }
 
 .rarity-gold .card-sheen {
-  background: radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 40%), rgba(255,255,255,0.7), transparent 38%);
+  background:
+    linear-gradient(115deg, transparent 20%, rgba(255,255,255,0.55) 48%, transparent 62%),
+    radial-gradient(circle at var(--sheen-x, 50%) var(--sheen-y, 40%), rgba(255,255,255,0.7), transparent 36%);
 }
 
-.card-head, .card-foot, .card-stats {
+.tcg-head {
   display: flex;
   justify-content: space-between;
   gap: 6px;
+  align-items: flex-start;
+}
+
+.tcg-head h3 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 15px;
+  line-height: 1.05;
+}
+
+.tcg-vibe {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 10px;
   font-weight: 800;
+  white-space: nowrap;
+}
+
+.tcg-emblem {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #241910;
+  color: #fff8ee;
+}
+
+.tcg-emblem svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tcg-art {
+  position: relative;
+  flex: 0 0 44%;
+  border-radius: 8px;
+  background-size: cover;
+  box-shadow: inset 0 0 0 3px #d7c09a, 0 0 0 1px #8a6840;
+  overflow: hidden;
+}
+
+.tcg-wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.wash-coast { background: linear-gradient(180deg, rgba(14, 116, 144, 0.08), rgba(8, 47, 73, 0.28)); }
+.wash-kitchen { background: linear-gradient(180deg, rgba(180, 83, 9, 0.12), rgba(120, 53, 15, 0.32)); }
+.wash-heritage { background: linear-gradient(180deg, rgba(120, 53, 15, 0.08), rgba(68, 64, 60, 0.3)); }
+.wash-monsoon { background: linear-gradient(180deg, rgba(22, 78, 99, 0.18), rgba(15, 23, 42, 0.38)); }
+.wash-night { background: linear-gradient(180deg, rgba(76, 29, 149, 0.16), rgba(30, 27, 75, 0.4)); }
+.wash-slang { background: linear-gradient(180deg, rgba(190, 24, 93, 0.1), rgba(131, 24, 67, 0.28)); }
+.wash-festival { background: linear-gradient(180deg, rgba(217, 119, 6, 0.14), rgba(154, 52, 18, 0.3)); }
+.wash-gold { background: linear-gradient(180deg, rgba(250, 204, 21, 0.18), rgba(146, 64, 14, 0.28)); }
+
+.tcg-ribbon {
+  border-radius: 999px;
+  background: rgba(36, 25, 16, 0.08);
+  padding: 3px 7px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.tcg-traits {
+  display: grid;
+  gap: 3px;
+}
+
+.tcg-traits div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.tcg-flavor {
+  margin: 0;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(255, 248, 238, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(120, 84, 40, 0.16);
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tcg-foot, .tcg-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
-.card-art {
-  height: 92px;
-  margin: 8px 0;
-  border-radius: 12px;
-  background-size: cover;
-  background-position: center;
-  position: relative;
-}
+.tcg-card.compact .tcg-head h3 { font-size: 12px; }
+.tcg-card.compact .tcg-art { flex-basis: 40%; }
+.tcg-card.compact .tcg-traits div { font-size: 9px; }
+.tcg-card.compact .tcg-flavor,
+.tcg-card.compact .tcg-meta { display: none; }
+.tcg-card.compact .tcg-frame { padding: 6px; gap: 3px; }
+.tcg-card.compact .tcg-emblem { width: 18px; height: 18px; }
 
-.collectible.compact .card-art { height: 72px; }
-
-.card-region, .card-crown {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  background: rgba(255,248,238,0.82);
-  border-radius: 999px;
-  padding: 2px 8px;
+.card-link {
   font-size: 10px;
   font-weight: 800;
+  color: #9a3412;
 }
-
-.card-crown { left: auto; right: 8px; }
-
-.collectible h3 {
-  margin: 0;
-  font-family: Fraunces, Georgia, serif;
-  font-size: 18px;
-}
-
-.card-flavor, .card-minted, .card-link {
-  margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.card-link { color: #9a3412; }
 
 .overlay {
   position: fixed;
@@ -588,7 +693,29 @@ button { cursor: pointer; }
 .pack span, .pack em { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 .pack b { font-family: Fraunces, Georgia, serif; font-size: 32px; }
 
-.flip-in { animation: flip-in 700ms cubic-bezier(.2,.8,.2,1); display: grid; gap: 10px; }
+.flip-in {
+  animation: flip-in 700ms cubic-bezier(.2,.8,.2,1);
+  display: grid;
+  gap: 10px;
+  width: min(78vw, 300px);
+  margin: 0 auto;
+}
+
+.pack-stage {
+  width: min(100%, 340px);
+  background: transparent;
+  padding: 0;
+}
+
+.inspect-stage {
+  display: grid;
+  justify-items: center;
+}
+
+.inspect-stage .tcg-card,
+.flip-in .tcg-card {
+  width: min(78vw, 300px);
+}
 
 .ledger-badge {
   margin-top: 10px;
