@@ -136,7 +136,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
   const [authError, setAuthError] = useState('')
   const [authForm, setAuthForm] = useState({ email: '', username: '', password: '', displayName: '' })
-  const [authAvatar, setAuthAvatar] = useState<AvatarId>('palm')
+  const [authAvatar, setAuthAvatar] = useState<AvatarId>('patrao')
   const [lifeOfferOpen, setLifeOfferOpen] = useState(false)
   const [heldLoss, setHeldLoss] = useState<GameState | null>(null)
   const [hintShopOpen, setHintShopOpen] = useState(false)
@@ -652,18 +652,23 @@ export default function App() {
               <button className="icon-btn" type="button" aria-label={muted ? 'Unmute sounds' : 'Mute sounds'} onClick={() => setMuted((value) => !value)}>
                 {muted ? '🔇' : '🔊'}
               </button>
-              <button className="account-btn" type="button" onClick={() => (profile ? void logoutAccount().then(() => { setProfile(null); setShareRank(null) }) : setAuthOpen(true))}>
-                {profile ? (
-                  <>
-                    <GoaAvatar avatarId={profile.avatarId} size={22} />
-                    @{profile.username}
-                  </>
-                ) : (
-                  'Sign in'
-                )}
-              </button>
+              {!profile && (
+                <button className="account-btn" type="button" onClick={() => setAuthOpen(true)}>
+                  Sign in
+                </button>
+              )}
             </div>
           </div>
+          {profile && (
+            <button
+              className="account-btn account-pill"
+              type="button"
+              onClick={() => void logoutAccount().then(() => { setProfile(null); setShareRank(null) })}
+            >
+              <GoaAvatar avatarId={profile.avatarId} size={28} />
+              <span className="account-name">@{profile.username}</span>
+            </button>
+          )}
         </header>
 
         {tab === 'play' && (
@@ -830,7 +835,7 @@ export default function App() {
             <h2>goashirts Games</h2>
             <div className="hub-player">
               <div className="hub-player-head">
-                <GoaAvatar avatarId={profile?.avatarId ?? 'palm'} size={48} />
+                <GoaAvatar avatarId={profile?.avatarId ?? 'patrao'} size={48} />
                 <div>
                   <strong>{playerName}</strong>
                   {profile && (
@@ -850,7 +855,7 @@ export default function App() {
                     aria-label={avatar.label}
                     onClick={() => void pickAvatar(avatar.id)}
                   >
-                    <GoaAvatar avatarId={avatar.id} size={36} title={avatar.label} />
+                    <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
                   </button>
                 ))}
               </div>
@@ -1011,7 +1016,7 @@ export default function App() {
                       aria-label={avatar.label}
                       onClick={() => setAuthAvatar(avatar.id)}
                     >
-                      <GoaAvatar avatarId={avatar.id} size={36} title={avatar.label} />
+                      <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
                     </button>
                   ))}
                 </div>

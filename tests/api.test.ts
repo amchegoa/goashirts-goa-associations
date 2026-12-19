@@ -118,7 +118,25 @@ describe('auth, completions, cards, and leaderboard', () => {
 
     const updated = await agent.patch('/api/profile/avatar').send({ avatarId: 'lighthouse' })
     expect(updated.status).toBe(200)
-    expect(updated.body.profile.avatarId).toBe('lighthouse')
+    expect(updated.body.profile.avatarId).toBe('crab')
+  })
+
+  it('defaults new accounts to the patrao portrait and maps legacy palm', async () => {
+    const { app } = appWithStore()
+    const created = await request(app).post('/api/auth/register').send({
+      email: 'patrao@example.com',
+      username: 'patraofan',
+      password: 'susegad',
+    })
+    expect(created.body.profile.avatarId).toBe('patrao')
+
+    const legacy = await request(app).post('/api/auth/register').send({
+      email: 'legacy@example.com',
+      username: 'legacyfan',
+      password: 'susegad',
+      avatarId: 'palm',
+    })
+    expect(legacy.body.profile.avatarId).toBe('patrao')
   })
 
   it('awards referral coins once on the first puzzle completion', async () => {

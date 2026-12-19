@@ -1,4 +1,4 @@
-import { avatarSvg } from './avatars'
+import { avatarSrc } from './avatars'
 import { inviteHostPath } from './coins'
 import { groupsFound } from './share'
 import { TIER_COLORS, type DifficultyGrade, type GuessRow } from './types'
@@ -31,7 +31,7 @@ export async function renderShareCard(options: ShareCardOptions): Promise<Blob> 
 
   await loadShareFonts()
   const pattern = await loadPattern()
-  const avatar = options.username ? await loadSvgImage(avatarSvg(options.avatarId)) : null
+  const avatar = options.username ? await loadImage(avatarSrc(options.avatarId)) : null
 
   paintBackdrop(ctx, pattern)
   paintHeader(ctx, options)
@@ -64,9 +64,13 @@ async function loadPattern(): Promise<HTMLImageElement | null> {
 }
 
 async function loadSvgImage(svg: string): Promise<HTMLImageElement | null> {
+  return loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`)
+}
+
+async function loadImage(src: string): Promise<HTMLImageElement | null> {
   try {
     const image = new Image()
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    image.src = src
     await image.decode()
     return image
   } catch {
@@ -163,6 +167,11 @@ function paintPlayer(ctx: CanvasRenderingContext2D, options: ShareCardOptions, a
     ctx.fill()
   }
   ctx.restore()
+  ctx.beginPath()
+  ctx.arc(avatarX + 22, avatarY + 22, 22, 0, Math.PI * 2)
+  ctx.strokeStyle = '#fff8ee'
+  ctx.lineWidth = 3
+  ctx.stroke()
 
   ctx.fillStyle = '#fff8ee'
   ctx.font = '800 28px "Nunito Sans", sans-serif'

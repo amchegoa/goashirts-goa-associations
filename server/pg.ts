@@ -119,7 +119,8 @@ export async function migrate(pool: pg.Pool): Promise<void> {
   `)
 
   await pool.query(`
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_id TEXT NOT NULL DEFAULT 'palm';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_id TEXT NOT NULL DEFAULT 'patrao';
+    ALTER TABLE users ALTER COLUMN avatar_id SET DEFAULT 'patrao';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS coins INTEGER NOT NULL DEFAULT 30;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freezes INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_user_id UUID REFERENCES users(id);
@@ -149,6 +150,23 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     WHERE users.id = ranked.id AND ranked.rn > 1;
   `)
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (LOWER(username));`)
+  await pool.query(`
+    UPDATE users SET avatar_id = CASE LOWER(avatar_id)
+      WHEN 'palm' THEN 'patrao'
+      WHEN 'waves' THEN 'surfer'
+      WHEN 'shell' THEN 'frangipani'
+      WHEN 'guitar' THEN 'musician'
+      WHEN 'azulejo' THEN 'artist'
+      WHEN 'chilli' THEN 'chef'
+      WHEN 'sun' THEN 'skater'
+      WHEN 'arch' THEN 'avo'
+      WHEN 'coconut' THEN 'parrot'
+      WHEN 'boat' THEN 'traveller'
+      WHEN 'lighthouse' THEN 'crab'
+      ELSE avatar_id
+    END
+    WHERE LOWER(avatar_id) IN ('palm','waves','shell','guitar','azulejo','chilli','sun','arch','coconut','boat','lighthouse');
+  `)
 
   for (const card of CARD_CATALOG) {
     await pool.query(
@@ -194,7 +212,7 @@ function mapUser(row: Record<string, unknown>): UserRecord {
     hintsBalance: Number(row.hints_balance),
     lastDailyDate: row.last_daily_date ? String(row.last_daily_date) : null,
     createdAt: new Date(String(row.created_at)).toISOString(),
-    avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'palm'),
+    avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'patrao'),
     coins: Number(row.coins ?? 30),
     streakFreezes: Number(row.streak_freezes ?? 0),
     referredByUserId: row.referred_by_user_id ? String(row.referred_by_user_id) : null,
@@ -571,7 +589,7 @@ export class PgStore {
       streak: Number(row.streak_current),
       holoCount: Number(row.holo_count),
       goldCount: Number(row.gold_count),
-      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'palm'),
+      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'patrao'),
       userId: String(row.id),
     }))
     const ranked: LeaderboardRow[] = rows.slice(0, 50).map(({ userId: _userId, ...row }) => row)

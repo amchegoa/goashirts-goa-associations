@@ -11,11 +11,14 @@ export function GoaAvatar({
 }) {
   const avatar = getAvatar(avatarId)
   return (
-    <span
+    <img
       className="goa-avatar"
+      src={avatar.src}
+      alt={title ?? avatar.label}
       title={title ?? avatar.label}
+      width={size}
+      height={size}
       style={{ width: size, height: size }}
-      dangerouslySetInnerHTML={{ __html: avatar.svg }}
     />
   )
 }

@@ -1,8 +1,8 @@
-import { getAvatar, isAvatarId, type AvatarId } from '../src/game/avatars.ts'
+import { resolveAvatarId, type AvatarId } from '../src/game/avatars.ts'
 import type { PublicProfile, UserRecord } from './types.ts'
 
 export function normalizeAvatarId(value: string | undefined | null): AvatarId {
-  return value && isAvatarId(value) ? value : 'palm'
+  return resolveAvatarId(value)
 }
 
 export function publicProfile(user: UserRecord): PublicProfile {
@@ -36,5 +36,5 @@ export function withRanks(profile: PublicProfile, ranks: {
 }
 
 export function avatarOrPalm(value: string | undefined | null): AvatarId {
-  return getAvatar(value).id
+  return resolveAvatarId(value)
 }

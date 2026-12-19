@@ -2,7 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import cookieParser from 'cookie-parser'
 import express from 'express'
-import { isAvatarId } from '../src/game/avatars.ts'
+import { isKnownAvatarId, resolveAvatarId } from '../src/game/avatars.ts'
 import { getISTDateString } from '../src/game/daily.ts'
 import {
   hashPassword,
@@ -80,7 +80,7 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       const username = normalizeUsername(String(req.body.username ?? ''))
       const password = String(req.body.password ?? '')
       const displayName = String(req.body.displayName ?? username)
-      const avatarId = String(req.body.avatarId ?? 'palm')
+      const avatarId = String(req.body.avatarId ?? 'patrao')
       if (!isValidEmail(email) || !isValidUsername(username) || password.length < 6) {
         res.status(400).json({ error: 'Check email, @username, and a password of 6+ characters.' })
         return
@@ -107,7 +107,7 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
           username,
           displayName,
           passwordHash: hashPassword(password),
-          avatarId: isAvatarId(avatarId) ? avatarId : 'palm',
+          avatarId: resolveAvatarId(avatarId),
           referredByUserId,
         }),
       )
@@ -173,11 +173,11 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       return
     }
     const avatarId = String(req.body.avatarId ?? '')
-    if (!isAvatarId(avatarId)) {
+    if (!isKnownAvatarId(avatarId)) {
       res.status(400).json({ error: 'Pick one of the Goan avatars.' })
       return
     }
-    await maybe(store.updateAvatar(userId, avatarId))
+    await maybe(store.updateAvatar(userId, resolveAvatarId(avatarId)))
     res.json({ profile: await profileWithRanks(userId) })
   })
 
