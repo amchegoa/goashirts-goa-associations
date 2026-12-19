@@ -18,6 +18,7 @@ import {
   verifyPassword,
 } from './auth.ts'
 import { ensureDevice } from './device.ts'
+import { parseLeaderboardScope } from './leaderboard.ts'
 import { suggestUsername, verifyGoogleIdToken, type GoogleVerifier } from './google.ts'
 import { MemoryStore } from './memory.ts'
 import type { PgStore } from './pg.ts'
@@ -457,7 +458,7 @@ export function createApp(
   })
 
   app.get('/api/leaderboard', async (req, res) => {
-    const scope = req.query.scope === 'daily' ? 'daily' : 'alltime'
+    const scope = parseLeaderboardScope(req.query.scope)
     const board = await maybe(store.leaderboard(scope, getISTDateString(), currentUserId(req) ?? undefined))
     res.json(board)
   })

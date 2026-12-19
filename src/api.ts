@@ -157,20 +157,34 @@ export function fetchMyCards() {
   return request<{ cards: MintedCard[] }>('/api/cards/me')
 }
 
-export function fetchLeaderboard(scope: 'daily' | 'alltime') {
-  return request<{
-    scope: string
-    total: number
-    rows: Array<{
-      rank: number
-      username: string
-      displayName: string
-      score: number
-      streak: number
-      holoCount: number
-      goldCount: number
-      avatarId: string
-    }>
-    me: { rank: number; score: number } | null
-  }>(`/api/leaderboard?scope=${scope}`)
+export type LeaderboardScope = 'daily' | 'weekly' | 'monthly' | 'alltime'
+
+export interface LeaderboardRow {
+  rank: number
+  username: string
+  displayName: string
+  score: number
+  streak: number
+  avatarId: string
+  isCurrentUser: boolean
+}
+
+export interface LeaderboardResponse {
+  scope: LeaderboardScope
+  periodLabel: string
+  totalPlayers: number
+  rows: LeaderboardRow[]
+  currentUserRank: {
+    rank: number
+    totalPlayers: number
+    score: number
+    pointsToNext: number | null
+    username: string
+    avatarId: string
+    streak: number
+  } | null
+}
+
+export function fetchLeaderboard(scope: LeaderboardScope) {
+  return request<LeaderboardResponse>(`/api/leaderboard?scope=${scope}`)
 }

@@ -14,11 +14,16 @@ import {
 import { STARTING_HINTS } from '../src/game/types.ts'
 import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
 import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
+import {
+  buildLeaderboardPayload,
+  istMonthStart,
+  istWeekStart,
+  type LeaderboardScope,
+} from './leaderboard.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
 import type {
   CompleteInput,
   CreateUserInput,
-  LeaderboardRow,
   MintedCardView,
   SpendInput,
   SpendResult,
@@ -662,13 +667,19 @@ export class PgStore {
     return result.rows
   }
 
-  async leaderboard(scope: 'daily' | 'alltime', istDate: string, currentUserId?: string) {
+  async leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string) {
+    const weekStart = istWeekStart(istDate)
+    const monthStart = istMonthStart(istDate)
     const result = await this.pool.query(
       `SELECT u.id, u.username, u.display_name, u.streak_current, u.total_score, u.avatar_id,
         COALESCE((
           SELECT SUM(c.score) FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
-        ), 0) AS daily_score,
+          WHERE c.user_id = u.id AND c.ranked = TRUE AND (
+            ($2 = 'daily' AND c.mode = 'daily' AND c.ist_date = $1)
+            OR ($2 = 'weekly' AND c.ist_date >= $3 AND c.ist_date <= $1)
+            OR ($2 = 'monthly' AND c.ist_date >= $4 AND c.ist_date <= $1)
+          )
+        ), 0) AS period_score,
         COALESCE((
           SELECT COUNT(*) FROM user_cards uc
           WHERE uc.owner_user_id = u.id AND uc.rarity = 'holo'
@@ -678,41 +689,37 @@ export class PgStore {
           WHERE uc.owner_user_id = u.id AND uc.rarity = 'gold'
         ), 0) AS gold_count
        FROM users u
-       ORDER BY CASE WHEN $2 = 'daily' THEN COALESCE((
+       ORDER BY CASE WHEN $2 = 'alltime' THEN u.total_score ELSE COALESCE((
           SELECT SUM(c.score) FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
-        ), 0) ELSE u.total_score END DESC, u.username ASC`,
-      [istDate, scope],
+          WHERE c.user_id = u.id AND c.ranked = TRUE AND (
+            ($2 = 'daily' AND c.mode = 'daily' AND c.ist_date = $1)
+            OR ($2 = 'weekly' AND c.ist_date >= $3 AND c.ist_date <= $1)
+            OR ($2 = 'monthly' AND c.ist_date >= $4 AND c.ist_date <= $1)
+          )
+        ), 0) END DESC, u.username ASC`,
+      [istDate, scope, weekStart, monthStart],
     )
-    const rows = result.rows.map((row, index) => ({
-      rank: index + 1,
+    const entries = result.rows.map((row) => ({
+      userId: String(row.id),
       username: String(row.username),
       displayName: String(row.display_name),
-      score: scope === 'daily' ? Number(row.daily_score) : Number(row.total_score),
+      score: scope === 'alltime' ? Number(row.total_score) : Number(row.period_score),
       streak: Number(row.streak_current),
       holoCount: Number(row.holo_count),
       goldCount: Number(row.gold_count),
       avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
-      userId: String(row.id),
     }))
-    const ranked: LeaderboardRow[] = rows.slice(0, 50).map(({ userId: _userId, ...row }) => row)
-    const meIndex = currentUserId ? rows.findIndex((row) => row.userId === currentUserId) : -1
-    return {
-      scope,
-      rows: ranked,
-      total: rows.length,
-      me: meIndex >= 0 ? { rank: meIndex + 1, score: rows[meIndex].score } : null,
-    }
+    return buildLeaderboardPayload(scope, istDate, entries, currentUserId)
   }
 
   async playerRanks(userId: string, istDate: string) {
     const daily = await this.leaderboard('daily', istDate, userId)
     const alltime = await this.leaderboard('alltime', istDate, userId)
     return {
-      dailyRank: daily.me?.rank ?? null,
-      dailyTotal: daily.total,
-      allTimeRank: alltime.me?.rank ?? null,
-      allTimeTotal: alltime.total,
+      dailyRank: daily.currentUserRank?.rank ?? null,
+      dailyTotal: daily.totalPlayers,
+      allTimeRank: alltime.currentUserRank?.rank ?? null,
+      allTimeTotal: alltime.totalPlayers,
     }
   }
 }

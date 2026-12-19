@@ -3,6 +3,7 @@ import {
   completePuzzle,
   fetchLeaderboard,
   fetchMe,
+  type LeaderboardScope,
   googleSignIn,
   loginAccount,
   logoutAccount,
@@ -149,7 +150,7 @@ export default function App() {
   const [inviteCopied, setInviteCopied] = useState(false)
   const [shareRank, setShareRank] = useState<number | null>(null)
   const [bonusToast, setBonusToast] = useState('')
-  const [rankScope, setRankScope] = useState<'daily' | 'alltime'>('daily')
+  const [rankScope, setRankScope] = useState<LeaderboardScope>('daily')
   const [ranks, setRanks] = useState<Awaited<ReturnType<typeof fetchLeaderboard>> | null>(null)
   const [flying, setFlying] = useState<string[]>([])
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
@@ -205,7 +206,15 @@ export default function App() {
     if (tab !== 'ranks') return
     void fetchLeaderboard(rankScope)
       .then(setRanks)
-      .catch(() => setRanks({ scope: rankScope, total: 0, rows: [], me: null }))
+      .catch(() =>
+        setRanks({
+          scope: rankScope,
+          periodLabel: '',
+          totalPlayers: 0,
+          rows: [],
+          currentUserRank: null,
+        }),
+      )
   }, [tab, rankScope, profile])
 
   useEffect(() => {
@@ -903,35 +912,109 @@ export default function App() {
         )}
 
         {tab === 'ranks' && (
-          <section className="panel">
+          <section className="panel ranks-panel">
             <h2>Leaderboard</h2>
-            <div className="mode-switch">
-              <button className={rankScope === 'daily' ? 'active' : ''} type="button" onClick={() => setRankScope('daily')}>
-                Daily
-              </button>
-              <button className={rankScope === 'alltime' ? 'active' : ''} type="button" onClick={() => setRankScope('alltime')}>
-                All-Time
-              </button>
+            <div className="rank-tabs" role="tablist" aria-label="Leaderboard period">
+              {(
+                [
+                  ['daily', 'Today'],
+                  ['weekly', 'Week'],
+                  ['monthly', 'Month'],
+                  ['alltime', 'All Time'],
+                ] as const
+              ).map(([scope, label]) => (
+                <button
+                  key={scope}
+                  className={rankScope === scope ? 'active' : ''}
+                  type="button"
+                  role="tab"
+                  aria-selected={rankScope === scope}
+                  onClick={() => setRankScope(scope)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            {ranks?.me && (
-              <p className="rank-me">
-                Your rank #{ranks.me.rank} · {ranks.me.score} pts
-              </p>
+            <div className="rank-period">
+              <span>{ranks?.periodLabel || 'Today'}</span>
+              <span className="rank-players">{ranks?.totalPlayers ?? 0} players</span>
+            </div>
+            {profile ? (
+              ranks?.currentUserRank ? (
+              <div className="your-position">
+                <GoaAvatar avatarId={ranks.currentUserRank.avatarId} size={48} />
+                <div className="your-position-copy">
+                  <span className="your-position-kicker">Your Position</span>
+                  <strong>@{ranks.currentUserRank.username}</strong>
+                  <span>
+                    #{ranks.currentUserRank.rank} of {ranks.currentUserRank.totalPlayers} players
+                  </span>
+                  <span>{ranks.currentUserRank.score} pts</span>
+                </div>
+                <div className="your-position-rank">
+                  <b>#{ranks.currentUserRank.rank}</b>
+                  <span>
+                    {ranks.currentUserRank.rank === 1
+                      ? '👑 #1 on the board!'
+                      : `+${ranks.currentUserRank.pointsToNext ?? 1} pts to #${ranks.currentUserRank.rank - 1}`}
+                  </span>
+                </div>
+              </div>
+              ) : null
+            ) : (
+              <div className="your-position guest">
+                <div>
+                  <strong>Lock in your spot</strong>
+                  <span>Sign up to pin your rank on the leaderboard.</span>
+                </div>
+                <button
+                  className="primary-btn"
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('register')
+                    setAuthOpen(true)
+                  }}
+                >
+                  Sign up
+                </button>
+              </div>
+            )}
+            {(ranks?.rows ?? []).some((row) => row.rank <= 3 && row.score > 0) && (
+              <div className="podium" aria-label="Top 3">
+                {[2, 1, 3].map((place) => {
+                  const row = ranks?.rows.find((item) => item.rank === place && item.score > 0)
+                  if (!row) return <div className={`podium-slot place-${place} empty`} key={place} />
+                  return (
+                    <div className={`podium-slot place-${place}${row.isCurrentUser ? ' you' : ''}`} key={row.username}>
+                      {place === 1 && <span className="podium-crown">👑</span>}
+                      <GoaAvatar avatarId={row.avatarId} size={place === 1 ? 56 : 44} />
+                      <strong>@{row.username}</strong>
+                      <span className="score-pill">{row.score} pts</span>
+                      <span className="streak-flame">🔥 {row.streak}</span>
+                      <div className="podium-step">#{place}</div>
+                    </div>
+                  )
+                })}
+              </div>
             )}
             <div className="rank-list">
-              {(ranks?.rows ?? []).length === 0 && <p>Sign in and clear a board to claim a rank.</p>}
-              {(ranks?.rows ?? []).map((row) => (
-                <div className="rank-row" key={row.username}>
-                  <b>#{row.rank}</b>
-                  <GoaAvatar avatarId={row.avatarId} size={36} />
-                  <div>
-                    <strong>@{row.username}</strong>
-                    <span>
-                      {row.score} pts · streak {row.streak}
-                    </span>
+              {(ranks?.rows ?? []).filter((row) => row.rank >= 4).length === 0 &&
+                !(ranks?.rows ?? []).some((row) => row.rank <= 3 && row.score > 0) && (
+                  <p>Clear a board to claim a rank.</p>
+                )}
+              {(ranks?.rows ?? [])
+                .filter((row) => row.rank >= 4)
+                .map((row) => (
+                  <div className={`rank-row${row.isCurrentUser ? ' you' : ''}`} key={row.username}>
+                    <b>#{row.rank}</b>
+                    <GoaAvatar avatarId={row.avatarId} size={36} />
+                    <div>
+                      <strong>@{row.username}</strong>
+                      <span>🔥 {row.streak}</span>
+                    </div>
+                    <span className="score-pill">{row.score} pts</span>
                   </div>
-                </div>
-              ))}
+                ))}
             </div>
           </section>
         )}

@@ -100,6 +100,8 @@ export interface MintedCardView {
   region: string
 }
 
+export type LeaderboardScope = 'daily' | 'weekly' | 'monthly' | 'alltime'
+
 export interface LeaderboardRow {
   rank: number
   username: string
@@ -109,6 +111,27 @@ export interface LeaderboardRow {
   holoCount: number
   goldCount: number
   avatarId: AvatarId
+  isCurrentUser: boolean
+}
+
+export interface CurrentUserRank {
+  rank: number
+  totalPlayers: number
+  score: number
+  pointsToNext: number | null
+  username: string
+  avatarId: AvatarId
+  streak: number
+}
+
+export interface LeaderboardPayload {
+  scope: LeaderboardScope
+  periodLabel: string
+  totalPlayers: number
+  rows: LeaderboardRow[]
+  currentUserRank: CurrentUserRank | null
+  total: number
+  me: { rank: number; score: number } | null
 }
 
 export interface CompleteInput {

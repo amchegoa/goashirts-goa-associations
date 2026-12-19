@@ -1,7 +1,9 @@
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../server/app'
+import { addDaysISO, istMonthStart, istWeekStart } from '../server/leaderboard'
 import { MemoryStore } from '../server/memory'
+import { getISTDateString } from '../src/game/daily'
 
 function appWithStore(options?: { googleVerifier?: (credential: string) => Promise<{ sub: string; email: string; emailVerified: boolean; name: string }> }) {
   const store = new MemoryStore()
@@ -588,5 +590,163 @@ describe('auth, completions, cards, and leaderboard', () => {
     })
     expect(blocked.status).toBe(409)
     expect(blocked.body.error).toBe('That username is reserved — please pick another!')
+  })
+
+  it('ranks daily, weekly, monthly, and all-time boards and pins the current user', async () => {
+    const { app } = appWithStore()
+    const today = getISTDateString()
+    const weekStart = istWeekStart(today)
+    const beforeWeek = addDaysISO(weekStart, -1)
+    const monthStart = istMonthStart(today)
+
+    const leader = request.agent(app)
+    await leader.post('/api/auth/register').send({
+      email: 'leader@example.com',
+      username: 'leadergoa',
+      password: 'susegad',
+      avatarId: 'sun',
+    })
+    const runner = request.agent(app)
+    await runner.post('/api/auth/register').send({
+      email: 'runner@example.com',
+      username: 'runnergoa',
+      password: 'susegad',
+      avatarId: 'fish',
+    })
+    const earlier = request.agent(app)
+    await earlier.post('/api/auth/register').send({
+      email: 'earlier@example.com',
+      username: 'earliergoa',
+      password: 'susegad',
+    })
+
+    const top = await leader.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: today,
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    const second = await runner.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: today,
+      mistakes: 2,
+      hintsUsed: 0,
+      won: true,
+    })
+    await earlier.post('/api/completions').send({
+      puzzleId: 4,
+      mode: 'archive',
+      istDate: beforeWeek,
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+
+    const daily = await leader.get('/api/leaderboard?scope=daily')
+    expect(daily.body.scope).toBe('daily')
+    expect(daily.body.periodLabel).toMatch(/^Today · /)
+    expect(daily.body.totalPlayers).toBe(3)
+    expect(daily.body.rows[0].username).toBe('leadergoa')
+    expect(daily.body.rows[0].isCurrentUser).toBe(true)
+    expect(daily.body.currentUserRank.rank).toBe(1)
+    expect(daily.body.currentUserRank.pointsToNext).toBeNull()
+    expect(daily.body.rows.find((row: { username: string }) => row.username === 'earliergoa').score).toBe(0)
+
+    const runnerDaily = await runner.get('/api/leaderboard?scope=daily')
+    expect(runnerDaily.body.currentUserRank.rank).toBe(2)
+    expect(runnerDaily.body.currentUserRank.pointsToNext).toBe(top.body.profile.totalScore - second.body.profile.totalScore)
+    expect(runnerDaily.body.currentUserRank.pointsToNext).toBeGreaterThan(0)
+
+    const weekly = await earlier.get('/api/leaderboard?scope=weekly')
+    expect(weekly.body.scope).toBe('weekly')
+    expect(weekly.body.periodLabel).toBe('This Week (Mon–Sun)')
+    expect(weekly.body.rows.find((row: { username: string }) => row.username === 'earliergoa').score).toBe(0)
+    expect(weekly.body.rows[0].username).toBe('leadergoa')
+
+    const monthly = await earlier.get('/api/leaderboard?scope=monthly')
+    expect(monthly.body.periodLabel).toMatch(/^[A-Z][a-z]+ \d{4}$/)
+    const earlierMonthly = monthly.body.rows.find((row: { username: string }) => row.username === 'earliergoa')
+    if (beforeWeek >= monthStart) {
+      expect(earlierMonthly.score).toBeGreaterThan(0)
+    } else {
+      expect(earlierMonthly.score).toBe(0)
+    }
+
+    const allTime = await earlier.get('/api/leaderboard?scope=alltime')
+    expect(allTime.body.periodLabel).toBe('All Time')
+    expect(allTime.body.rows.find((row: { username: string }) => row.username === 'earliergoa').score).toBeGreaterThan(0)
+    expect(allTime.body.currentUserRank.username).toBe('earliergoa')
+  })
+
+  it('excludes unranked completions and reports a rank outside the top 50', async () => {
+    const { app, store } = appWithStore()
+    const today = getISTDateString()
+    const first = request.agent(app)
+    const registered = await first.post('/api/auth/register').send({
+      email: 'rankedone@example.com',
+      username: 'rankedone',
+      password: 'susegad',
+    })
+    const device = cookieValue(registered, 'gs_device')
+    await first.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: today,
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+
+    const practice = request.agent(app)
+    await practice
+      .post('/api/auth/register')
+      .set('Cookie', device)
+      .send({ email: 'practiceone@example.com', username: 'practiceone', password: 'susegad' })
+    const spoiled = await practice.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: today,
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(spoiled.body.ranked).toBe(false)
+
+    for (let index = 0; index < 51; index += 1) {
+      const username = `seat${String(index).padStart(2, '0')}`
+      const agent = request.agent(app)
+      await agent.post('/api/auth/register').send({
+        email: `${username}@example.com`,
+        username,
+        password: 'susegad',
+      })
+      await agent.post('/api/completions').send({
+        puzzleId: 8,
+        mode: 'archive',
+        istDate: today,
+        mistakes: 1,
+        hintsUsed: 0,
+        won: true,
+      })
+    }
+
+    const board = await practice.get('/api/leaderboard?scope=alltime')
+    expect(board.body.rows).toHaveLength(50)
+    expect(board.body.rows.find((row: { username: string }) => row.username === 'practiceone')).toBeUndefined()
+    expect(board.body.totalPlayers).toBe(53)
+    expect(board.body.currentUserRank.rank).toBe(53)
+    expect(board.body.currentUserRank.totalPlayers).toBe(53)
+    expect(board.body.currentUserRank.username).toBe('practiceone')
+    expect(store.findUserByUsername('practiceone')?.totalScore).toBe(0)
+
+    const daily = await practice.get('/api/leaderboard?scope=daily')
+    expect(daily.body.rows.find((row: { username: string }) => row.username === 'practiceone').score).toBe(0)
+    const weekly = await practice.get('/api/leaderboard?scope=weekly')
+    expect(weekly.body.currentUserRank.score).toBe(0)
+    const monthly = await practice.get('/api/leaderboard?scope=monthly')
+    expect(monthly.body.currentUserRank.score).toBe(0)
   })
 })

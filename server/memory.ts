@@ -13,6 +13,7 @@ import {
 import { STARTING_HINTS } from '../src/game/types.ts'
 import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
 import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
+import { buildLeaderboardPayload, completionInScope, type LeaderboardScope } from './leaderboard.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
 import type {
   CoinTransaction,
@@ -20,7 +21,6 @@ import type {
   CompleteResult,
   CompletionRecord,
   CreateUserInput,
-  LeaderboardRow,
   MintedCardView,
   SpendInput,
   SpendResult,
@@ -371,10 +371,10 @@ export class MemoryStore {
     const daily = this.leaderboard('daily', istDate, userId)
     const alltime = this.leaderboard('alltime', istDate, userId)
     return {
-      dailyRank: daily.me?.rank ?? null,
-      dailyTotal: daily.total,
-      allTimeRank: alltime.me?.rank ?? null,
-      allTimeTotal: alltime.total,
+      dailyRank: daily.currentUserRank?.rank ?? null,
+      dailyTotal: daily.totalPlayers,
+      allTimeRank: alltime.currentUserRank?.rank ?? null,
+      allTimeTotal: alltime.totalPlayers,
     }
   }
 
@@ -386,40 +386,26 @@ export class MemoryStore {
     return this.transfers.filter((row) => row.userCardId === userCardId)
   }
 
-  leaderboard(scope: 'daily' | 'alltime', istDate: string, currentUserId?: string) {
-    const rows = [...this.users.values()].map((user) => {
+  leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string) {
+    const entries = [...this.users.values()].map((user) => {
       const owned = this.cards.filter((card) => card.ownerUserId === user.id)
-      const dailyScore = this.completions
-        .filter((row) => row.userId === user.id && row.mode === 'daily' && row.istDate === istDate && row.ranked)
-        .reduce((sum, row) => sum + row.score, 0)
+      const periodScore =
+        scope === 'alltime'
+          ? user.totalScore
+          : this.completions
+              .filter((row) => row.userId === user.id && completionInScope(scope, row, istDate))
+              .reduce((sum, row) => sum + row.score, 0)
       return {
+        userId: user.id,
         username: user.username,
         displayName: user.displayName,
-        score: scope === 'daily' ? dailyScore : user.totalScore,
+        score: periodScore,
         streak: user.streakCurrent,
         holoCount: owned.filter((card) => card.rarity === 'holo').length,
         goldCount: owned.filter((card) => card.rarity === 'gold').length,
         avatarId: user.avatarId,
-        userId: user.id,
       }
     })
-    rows.sort((a, b) => b.score - a.score || a.username.localeCompare(b.username))
-    const ranked: LeaderboardRow[] = rows.slice(0, 50).map((row, index) => ({
-      rank: index + 1,
-      username: row.username,
-      displayName: row.displayName,
-      score: row.score,
-      streak: row.streak,
-      holoCount: row.holoCount,
-      goldCount: row.goldCount,
-      avatarId: row.avatarId,
-    }))
-    const meIndex = currentUserId ? rows.findIndex((row) => row.userId === currentUserId) : -1
-    return {
-      scope,
-      rows: ranked,
-      total: rows.length,
-      me: meIndex >= 0 ? { rank: meIndex + 1, score: rows[meIndex].score } : null,
-    }
+    return buildLeaderboardPayload(scope, istDate, entries, currentUserId)
   }
 }
