@@ -3,9 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '../server/app'
 import { MemoryStore } from '../server/memory'
 
-function appWithStore() {
+function appWithStore(options?: { googleVerifier?: (credential: string) => Promise<{ sub: string; email: string; emailVerified: boolean; name: string }> }) {
   const store = new MemoryStore()
-  return { store, app: createApp(store, { dbMode: 'memory', serveStatic: false }) }
+  return { store, app: createApp(store, { dbMode: 'memory', serveStatic: false, googleVerifier: options?.googleVerifier }) }
+}
+
+function cookieValue(response: { headers: Record<string, unknown> }, name: string): string {
+  const raw = response.headers['set-cookie']
+  const cookies = Array.isArray(raw) ? raw : raw ? [String(raw)] : []
+  const match = [...cookies].reverse().find((cookie) => cookie.startsWith(`${name}=`))
+  return match ? match.split(';')[0] : ''
 }
 
 describe('auth, completions, cards, and leaderboard', () => {
@@ -199,13 +206,13 @@ describe('auth, completions, cards, and leaderboard', () => {
 
   it('awards referral coins once on the first puzzle completion', async () => {
     const { app, store } = appWithStore()
-    await request(app).post('/api/auth/register').send({
+    await request(app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.10').send({
       email: 'host@example.com',
       username: 'hostgoa',
       password: 'susegad',
     })
     const guest = request.agent(app)
-    const registered = await guest.post('/api/auth/register').send({
+    const registered = await guest.post('/api/auth/register').set('X-Forwarded-For', '203.0.113.20').send({
       email: 'friend@example.com',
       username: 'friendgoa',
       password: 'susegad',
@@ -332,5 +339,235 @@ describe('auth, completions, cards, and leaderboard', () => {
     const { app } = appWithStore()
     const denied = await request(app).post('/api/coins/spend').send({ item: 'extra_hint' })
     expect(denied.status).toBe(401)
+  })
+
+  it('blocks referral coins for the same device or IP and awards them otherwise', async () => {
+    const { app, store } = appWithStore()
+
+    const hostSame = await request(app)
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', '198.51.100.10')
+      .send({ email: 'samehost@example.com', username: 'samehost', password: 'susegad' })
+    const hostDevice = cookieValue(hostSame, 'gs_device')
+    const friendSame = request.agent(app)
+    await friendSame
+      .post('/api/auth/register')
+      .set('Cookie', hostDevice)
+      .set('X-Forwarded-For', '198.51.100.11')
+      .send({
+        email: 'samefriend@example.com',
+        username: 'samefriend',
+        password: 'susegad',
+        ref: 'samehost',
+      })
+    const blockedDevice = await friendSame.post('/api/completions').send({
+      puzzleId: 5,
+      mode: 'archive',
+      istDate: '2026-12-19',
+      mistakes: 1,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(blockedDevice.body.referralBonusAwarded).toBe(0)
+    expect(store.findUserByUsername('samefriend')?.referralRewarded).toBe(true)
+    expect(store.findUserByUsername('samehost')?.coins).toBe(30)
+    expect(store.findUserByUsername('samefriend')?.coins).toBe(30)
+
+    await request(app)
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', '198.51.100.30')
+      .send({ email: 'iphost@example.com', username: 'iphost', password: 'susegad' })
+    const ipFriend = request.agent(app)
+    await ipFriend
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', '198.51.100.30')
+      .send({
+        email: 'ipfriend@example.com',
+        username: 'ipfriend',
+        password: 'susegad',
+        ref: 'iphost',
+      })
+    const blockedIp = await ipFriend.post('/api/completions').send({
+      puzzleId: 6,
+      mode: 'archive',
+      istDate: '2026-12-19',
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(blockedIp.body.referralBonusAwarded).toBe(0)
+    expect(store.findUserByUsername('iphost')?.coins).toBe(30)
+
+    await request(app)
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', '198.51.100.40')
+      .send({ email: 'okhost@example.com', username: 'okhost', password: 'susegad' })
+    const okFriend = request.agent(app)
+    await okFriend
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', '198.51.100.41')
+      .send({
+        email: 'okfriend@example.com',
+        username: 'okfriend',
+        password: 'susegad',
+        ref: 'okhost',
+      })
+    const awarded = await okFriend.post('/api/completions').send({
+      puzzleId: 7,
+      mode: 'archive',
+      istDate: '2026-12-19',
+      mistakes: 1,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(awarded.body.referralBonusAwarded).toBe(50)
+    expect(store.findUserByUsername('okhost')?.coins).toBe(80)
+    expect(store.findUserByUsername('okfriend')?.coins).toBe(80)
+  })
+
+  it('records a second daily attempt on the same device as unranked practice', async () => {
+    const { app, store } = appWithStore()
+    const first = request.agent(app)
+    const registered = await first.post('/api/auth/register').send({
+      email: 'firstdaily@example.com',
+      username: 'firstdaily',
+      password: 'susegad',
+    })
+    const device = cookieValue(registered, 'gs_device')
+    const ranked = await first.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: '2026-12-20',
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(ranked.body.ranked).toBe(true)
+    expect(ranked.body.profile.totalScore).toBeGreaterThan(0)
+
+    const second = request.agent(app)
+    await second
+      .post('/api/auth/register')
+      .set('Cookie', device)
+      .send({ email: 'altdaily@example.com', username: 'altdaily', password: 'susegad' })
+    const practice = await second.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: '2026-12-20',
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(practice.body.ranked).toBe(false)
+    expect(practice.body.profile.totalScore).toBe(0)
+    expect(store.findUserByUsername('altdaily')?.totalScore).toBe(0)
+
+    const board = await first.get('/api/leaderboard?scope=daily')
+    const altRow = board.body.rows.find((row: { username: string }) => row.username === 'altdaily')
+    expect(altRow.score).toBe(0)
+    const allTime = await first.get('/api/leaderboard?scope=alltime')
+    const altAllTime = allTime.body.rows.find((row: { username: string }) => row.username === 'altdaily')
+    expect(altAllTime.score).toBe(0)
+  })
+
+  it('treats a later account on a guest-played device as unranked, but ranks the signup sync', async () => {
+    const { app, store } = appWithStore()
+    const guest = await request(app).post('/api/daily/guest-attempt').send({ istDate: '2026-12-20' })
+    expect(guest.status).toBe(200)
+    const device = cookieValue(guest, 'gs_device')
+
+    const synced = request.agent(app)
+    const created = await synced
+      .post('/api/auth/register')
+      .set('Cookie', device)
+      .send({
+        email: 'syncdaily@example.com',
+        username: 'syncdaily',
+        password: 'susegad',
+        guestProgress: [
+          {
+            puzzleId: 2,
+            mode: 'daily',
+            istDate: '2026-12-20',
+            mistakes: 0,
+            hintsUsed: 0,
+            won: true,
+          },
+        ],
+      })
+    expect(created.status).toBe(200)
+    expect(store.findUserByUsername('syncdaily')?.totalScore).toBeGreaterThan(0)
+
+    const laterGuest = await request(app)
+      .post('/api/daily/guest-attempt')
+      .set('Cookie', device)
+      .send({ istDate: '2026-12-21' })
+    expect(laterGuest.status).toBe(200)
+
+    const spoiler = request.agent(app)
+    await spoiler
+      .post('/api/auth/register')
+      .set('Cookie', device)
+      .send({ email: 'spoil@example.com', username: 'spoilgoa', password: 'susegad' })
+    const spoiled = await spoiler.post('/api/completions').send({
+      puzzleId: 2,
+      mode: 'daily',
+      istDate: '2026-12-21',
+      mistakes: 1,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(spoiled.body.ranked).toBe(false)
+    expect(store.findUserByUsername('spoilgoa')?.totalScore).toBe(0)
+  })
+
+  it('links Google sign-in and finishes new Google accounts', async () => {
+    const identities: Record<string, { sub: string; email: string; emailVerified: boolean; name: string }> = {
+      existing: { sub: 'google-existing', email: 'linked@example.com', emailVerified: true, name: 'Linked Player' },
+      newbie: { sub: 'google-new', email: 'newbie@example.com', emailVerified: true, name: 'New Player' },
+      reserved: { sub: 'google-reserved', email: 'reserved@example.com', emailVerified: true, name: 'Reserved Player' },
+    }
+    const { app, store } = appWithStore({
+      googleVerifier: async (credential) => {
+        const identity = identities[credential]
+        if (!identity) throw new Error('Google sign-in could not be verified.')
+        return identity
+      },
+    })
+
+    await request(app).post('/api/auth/register').send({
+      email: 'linked@example.com',
+      username: 'linkedgoa',
+      password: 'susegad',
+    })
+    const linked = request.agent(app)
+    const existing = await linked.post('/api/auth/google').send({ credential: 'existing' })
+    expect(existing.status).toBe(200)
+    expect(existing.body.profile.username).toBe('linkedgoa')
+    expect(store.findUserByEmail('linked@example.com')?.googleSub).toBe('google-existing')
+    expect(store.findUserByEmail('linked@example.com')?.emailVerified).toBe(true)
+
+    const pending = await request(app).post('/api/auth/google').send({ credential: 'newbie' })
+    expect(pending.status).toBe(200)
+    expect(pending.body.needsUsername).toBe(true)
+    expect(pending.body.suggestedUsername).toMatch(/^[a-z0-9_]{3,20}$/)
+
+    const created = await request(app).post('/api/auth/google').send({
+      credential: 'newbie',
+      username: 'newgoogle',
+      avatarId: 'turtle',
+    })
+    expect(created.status).toBe(200)
+    expect(created.body.profile.username).toBe('newgoogle')
+    expect(created.body.profile.avatarId).toBe('turtle')
+    expect(store.findUserByEmail('newbie@example.com')?.emailVerified).toBe(true)
+
+    const blocked = await request(app).post('/api/auth/google').send({
+      credential: 'reserved',
+      username: 'Patrao',
+      avatarId: 'crab',
+    })
+    expect(blocked.status).toBe(409)
+    expect(blocked.body.error).toBe('That username is reserved — please pick another!')
   })
 })

@@ -886,6 +886,43 @@ button { cursor: pointer; }
 
 .auth-error { color: #9a3412; }
 
+.google-btn {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  border: 1px solid rgba(36, 25, 16, 0.12);
+  border-radius: 999px;
+  background: #fff;
+  color: #241910;
+  font-weight: 800;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: lowercase;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(36, 25, 16, 0.12);
+}
+
+.practice-note {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .modal-actions { display: grid; gap: 8px; }
 .primary-btn, .ghost-btn { width: 100%; }
 

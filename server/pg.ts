@@ -13,6 +13,7 @@ import {
 } from '../src/game/coins.ts'
 import { STARTING_HINTS } from '../src/game/types.ts'
 import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
+import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
 import type {
   CompleteInput,
@@ -125,6 +126,21 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS streak_freezes INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by_user_id UUID REFERENCES users(id);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_rewarded BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_device_id TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_ip_hash TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE puzzle_completions ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT TRUE;
+  `)
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS device_daily_attempts (
+      device_id TEXT NOT NULL,
+      ist_date TEXT NOT NULL,
+      first_user_id UUID,
+      guest_played BOOLEAN NOT NULL DEFAULT FALSE,
+      PRIMARY KEY (device_id, ist_date)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_unique ON users (google_sub) WHERE google_sub IS NOT NULL;
   `)
 
   await pool.query(`
@@ -228,6 +244,19 @@ function mapUser(row: Record<string, unknown>): UserRecord {
     streakFreezes: Number(row.streak_freezes ?? 0),
     referredByUserId: row.referred_by_user_id ? String(row.referred_by_user_id) : null,
     referralRewarded: Boolean(row.referral_rewarded),
+    signupDeviceId: row.signup_device_id ? String(row.signup_device_id) : null,
+    signupIpHash: row.signup_ip_hash ? String(row.signup_ip_hash) : null,
+    emailVerified: Boolean(row.email_verified),
+  }
+}
+
+function mapAttempt(row: Record<string, unknown> | undefined): DeviceDailyAttempt | null {
+  if (!row) return null
+  return {
+    deviceId: String(row.device_id),
+    istDate: String(row.ist_date),
+    firstUserId: row.first_user_id ? String(row.first_user_id) : null,
+    guestPlayed: Boolean(row.guest_played),
   }
 }
 
@@ -243,7 +272,12 @@ export class PgStore {
   }
 
   async findUserByEmail(email: string) {
-    const result = await this.pool.query('SELECT * FROM users WHERE email = $1', [email])
+    const result = await this.pool.query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email])
+    return result.rows[0] ? mapUser(result.rows[0]) : null
+  }
+
+  async findUserByGoogleSub(googleSub: string) {
+    const result = await this.pool.query('SELECT * FROM users WHERE google_sub = $1', [googleSub])
     return result.rows[0] ? mapUser(result.rows[0]) : null
   }
 
@@ -265,8 +299,9 @@ export class PgStore {
       const result = await client.query(
         `INSERT INTO users (
            id, email, username, display_name, password_hash, hints_balance,
-           avatar_id, coins, streak_freezes, referred_by_user_id, referral_rewarded
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,FALSE) RETURNING *`,
+           avatar_id, coins, streak_freezes, referred_by_user_id, referral_rewarded,
+           google_sub, email_verified, signup_device_id, signup_ip_hash
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,FALSE,$10,$11,$12,$13) RETURNING *`,
         [
           id,
           input.email,
@@ -277,6 +312,10 @@ export class PgStore {
           avatarOrPalm(input.avatarId),
           SIGNUP_COINS,
           input.referredByUserId ?? null,
+          input.googleSub ?? null,
+          Boolean(input.emailVerified),
+          input.signupDeviceId ?? null,
+          input.signupIpHash ?? null,
         ],
       )
       await client.query(
@@ -291,6 +330,25 @@ export class PgStore {
     } finally {
       client.release()
     }
+  }
+
+  async linkGoogle(userId: string, googleSub: string) {
+    const result = await this.pool.query(
+      'UPDATE users SET google_sub = $2, email_verified = TRUE WHERE id = $1 RETURNING *',
+      [userId, googleSub],
+    )
+    if (!result.rows[0]) throw new Error('User not found')
+    return mapUser(result.rows[0])
+  }
+
+  async recordGuestDailyAttempt(deviceId: string, istDate: string) {
+    await this.pool.query(
+      `INSERT INTO device_daily_attempts (device_id, ist_date, first_user_id, guest_played)
+       VALUES ($1,$2,NULL,TRUE)
+       ON CONFLICT (device_id, ist_date)
+       DO UPDATE SET guest_played = TRUE`,
+      [deviceId, istDate],
+    )
   }
 
   async updateUsername(userId: string, username: string) {
@@ -423,12 +481,14 @@ export class PgStore {
       if (dup.rows[0]) {
         await client.query('COMMIT')
         const ranks = await this.playerRanks(userId, input.istDate)
+        const existing = await this.pool.query('SELECT ranked FROM puzzle_completions WHERE id = $1', [dup.rows[0].id])
         return {
           profile: { ...publicProfile(user), ...ranks },
           minted: [] as MintedCardView[],
           duplicate: true,
           referralBonusAwarded: 0,
           coinsAwarded: 0,
+          ranked: existing.rows[0] ? Boolean(existing.rows[0].ranked) : true,
           ...ranks,
         }
       }
@@ -450,10 +510,30 @@ export class PgStore {
         streak,
         won: input.won,
       })
+      let ranked = true
+      if (input.mode === 'daily' && input.deviceId) {
+        const attemptResult = await client.query(
+          'SELECT * FROM device_daily_attempts WHERE device_id = $1 AND ist_date = $2 FOR UPDATE',
+          [input.deviceId, input.istDate],
+        )
+        const attempt = mapAttempt(attemptResult.rows[0])
+        const decision = dailyRankDecision(attempt, userId, Boolean(input.guestSync))
+        ranked = decision.ranked
+        if (decision.claimFirstUser) {
+          await client.query(
+            `INSERT INTO device_daily_attempts (device_id, ist_date, first_user_id, guest_played)
+             VALUES ($1,$2,$3,FALSE)
+             ON CONFLICT (device_id, ist_date)
+             DO UPDATE SET first_user_id = COALESCE(device_daily_attempts.first_user_id, EXCLUDED.first_user_id)`,
+            [input.deviceId, input.istDate, userId],
+          )
+        }
+      }
+
       await client.query(
-        `INSERT INTO puzzle_completions (id, user_id, puzzle_id, mode, ist_date, score, mistakes, stars)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [randomUUID(), userId, input.puzzleId, input.mode, input.istDate, score, input.mistakes, starsFor(input.won, input.mistakes)],
+        `INSERT INTO puzzle_completions (id, user_id, puzzle_id, mode, ist_date, score, mistakes, stars, ranked)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [randomUUID(), userId, input.puzzleId, input.mode, input.istDate, score, input.mistakes, starsFor(input.won, input.mistakes), ranked],
       )
 
       const hintsBalance =
@@ -492,21 +572,27 @@ export class PgStore {
       let referralBonusAwarded = 0
       let referralRewarded = user.referralRewarded
       if (priorCompletions === 0 && user.referredByUserId && !user.referralRewarded && user.referredByUserId !== userId) {
-        const referrer = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.referredByUserId])
+        const referrer = await client.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [user.referredByUserId])
         if (referrer.rows[0]) {
+          const host = mapUser(referrer.rows[0])
           referralRewarded = true
-          referralBonusAwarded = REFERRAL_COINS
-          coins += REFERRAL_COINS
-          coinsAwarded += REFERRAL_COINS
-          await client.query('UPDATE users SET coins = coins + $2 WHERE id = $1', [user.referredByUserId, REFERRAL_COINS])
-          await client.query(
-            `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'referral_bonus',$3::jsonb)`,
-            [userId, REFERRAL_COINS, JSON.stringify({ referrerId: user.referredByUserId })],
-          )
-          await client.query(
-            `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'referral_bonus',$3::jsonb)`,
-            [user.referredByUserId, REFERRAL_COINS, JSON.stringify({ referredUserId: userId })],
-          )
+          const blocked =
+            sameSignupSignal(user.signupDeviceId, host.signupDeviceId) ||
+            sameSignupSignal(user.signupIpHash, host.signupIpHash)
+          if (!blocked) {
+            referralBonusAwarded = REFERRAL_COINS
+            coins += REFERRAL_COINS
+            coinsAwarded += REFERRAL_COINS
+            await client.query('UPDATE users SET coins = coins + $2 WHERE id = $1', [user.referredByUserId, REFERRAL_COINS])
+            await client.query(
+              `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'referral_bonus',$3::jsonb)`,
+              [userId, REFERRAL_COINS, JSON.stringify({ referrerId: user.referredByUserId })],
+            )
+            await client.query(
+              `INSERT INTO coin_transactions (user_id, delta, reason, meta) VALUES ($1,$2,'referral_bonus',$3::jsonb)`,
+              [user.referredByUserId, REFERRAL_COINS, JSON.stringify({ referredUserId: userId })],
+            )
+          }
         }
       }
 
@@ -514,7 +600,7 @@ export class PgStore {
         `UPDATE users SET total_score = total_score + $2, hints_balance = $3, streak_current = $4,
          streak_best = $5, last_daily_date = $6, coins = $7, streak_freezes = $8, referral_rewarded = $9
          WHERE id = $1 RETURNING *`,
-        [userId, score, hintsBalance, streakCurrent, streakBest, lastDailyDate, coins, streakFreezes, referralRewarded],
+        [userId, ranked ? score : 0, hintsBalance, streakCurrent, streakBest, lastDailyDate, coins, streakFreezes, referralRewarded],
       )
 
       const mintedRows = []
@@ -540,6 +626,7 @@ export class PgStore {
         duplicate: false,
         referralBonusAwarded,
         coinsAwarded,
+        ranked,
         ...ranks,
       }
     } catch (error) {
@@ -580,7 +667,7 @@ export class PgStore {
       `SELECT u.id, u.username, u.display_name, u.streak_current, u.total_score, u.avatar_id,
         COALESCE((
           SELECT SUM(c.score) FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1
+          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
         ), 0) AS daily_score,
         COALESCE((
           SELECT COUNT(*) FROM user_cards uc
@@ -593,7 +680,7 @@ export class PgStore {
        FROM users u
        ORDER BY CASE WHEN $2 = 'daily' THEN COALESCE((
           SELECT SUM(c.score) FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1
+          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
         ), 0) ELSE u.total_score END DESC, u.username ASC`,
       [istDate, scope],
     )

@@ -12,6 +12,7 @@ import {
 } from '../src/game/coins.ts'
 import { STARTING_HINTS } from '../src/game/types.ts'
 import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
+import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
 import type {
   CoinTransaction,
@@ -50,6 +51,7 @@ export class MemoryStore {
   cards: UserCardRecord[] = []
   transfers: TransferRecord[] = []
   coinTransactions: CoinTransaction[] = []
+  deviceDailyAttempts = new Map<string, DeviceDailyAttempt>()
   serial = 1
 
   catalog() {
@@ -57,7 +59,12 @@ export class MemoryStore {
   }
 
   findUserByEmail(email: string) {
-    return [...this.users.values()].find((user) => user.email === email) ?? null
+    const needle = email.trim().toLowerCase()
+    return [...this.users.values()].find((user) => user.email.toLowerCase() === needle) ?? null
+  }
+
+  findUserByGoogleSub(googleSub: string) {
+    return [...this.users.values()].find((user) => user.googleSub === googleSub) ?? null
   }
 
   findUserByUsername(username: string) {
@@ -76,7 +83,7 @@ export class MemoryStore {
       username: input.username,
       displayName: input.displayName,
       passwordHash: input.passwordHash,
-      googleSub: null,
+      googleSub: input.googleSub ?? null,
       streakCurrent: 0,
       streakBest: 0,
       totalScore: 0,
@@ -88,6 +95,9 @@ export class MemoryStore {
       streakFreezes: 0,
       referredByUserId: input.referredByUserId ?? null,
       referralRewarded: false,
+      signupDeviceId: input.signupDeviceId ?? null,
+      signupIpHash: input.signupIpHash ?? null,
+      emailVerified: Boolean(input.emailVerified),
     }
     this.users.set(user.id, user)
     this.recordCoins(user, SIGNUP_COINS, 'signup', {})
@@ -99,6 +109,25 @@ export class MemoryStore {
     if (!user) throw new Error('User not found')
     user.avatarId = avatarOrPalm(avatarId)
     return publicProfile(user)
+  }
+
+  linkGoogle(userId: string, googleSub: string) {
+    const user = this.users.get(userId)
+    if (!user) throw new Error('User not found')
+    user.googleSub = googleSub
+    user.emailVerified = true
+    return user
+  }
+
+  recordGuestDailyAttempt(deviceId: string, istDate: string) {
+    const key = `${deviceId}|${istDate}`
+    const current = this.deviceDailyAttempts.get(key)
+    this.deviceDailyAttempts.set(key, {
+      deviceId,
+      istDate,
+      firstUserId: current?.firstUserId ?? null,
+      guestPlayed: true,
+    })
   }
 
   updateUsername(userId: string, username: string) {
@@ -217,6 +246,7 @@ export class MemoryStore {
         duplicate: true,
         referralBonusAwarded: 0,
         coinsAwarded: 0,
+        ranked: already.ranked,
         ...ranks,
       }
     }
@@ -237,6 +267,22 @@ export class MemoryStore {
       streak,
       won: input.won,
     })
+    let ranked = true
+    if (input.mode === 'daily' && input.deviceId) {
+      const key = `${input.deviceId}|${input.istDate}`
+      const attempt = this.deviceDailyAttempts.get(key) ?? null
+      const decision = dailyRankDecision(attempt, userId, Boolean(input.guestSync))
+      ranked = decision.ranked
+      if (decision.claimFirstUser) {
+        this.deviceDailyAttempts.set(key, {
+          deviceId: input.deviceId,
+          istDate: input.istDate,
+          firstUserId: userId,
+          guestPlayed: attempt?.guestPlayed ?? false,
+        })
+      }
+    }
+
     this.completions.push({
       id: randomUUID(),
       userId,
@@ -247,9 +293,10 @@ export class MemoryStore {
       mistakes: input.mistakes,
       stars: starsFor(input.won, input.mistakes),
       completedAt: new Date().toISOString(),
+      ranked,
     })
 
-    user.totalScore += score
+    if (ranked) user.totalScore += score
     user.hintsBalance = Math.max(0, user.hintsBalance - input.hintsUsed)
     if (input.won && input.mistakes === 0) user.hintsBalance += 1
     if (input.mode === 'daily') {
@@ -280,12 +327,17 @@ export class MemoryStore {
       const referrer = this.users.get(user.referredByUserId)
       if (referrer && referrer.id !== user.id) {
         user.referralRewarded = true
-        user.coins += REFERRAL_COINS
-        referrer.coins += REFERRAL_COINS
-        referralBonusAwarded = REFERRAL_COINS
-        coinsAwarded += REFERRAL_COINS
-        this.recordCoins(user, REFERRAL_COINS, 'referral_bonus', { referrerId: referrer.id })
-        this.recordCoins(referrer, REFERRAL_COINS, 'referral_bonus', { referredUserId: user.id })
+        const blocked =
+          sameSignupSignal(user.signupDeviceId, referrer.signupDeviceId) ||
+          sameSignupSignal(user.signupIpHash, referrer.signupIpHash)
+        if (!blocked) {
+          user.coins += REFERRAL_COINS
+          referrer.coins += REFERRAL_COINS
+          referralBonusAwarded = REFERRAL_COINS
+          coinsAwarded += REFERRAL_COINS
+          this.recordCoins(user, REFERRAL_COINS, 'referral_bonus', { referrerId: referrer.id })
+          this.recordCoins(referrer, REFERRAL_COINS, 'referral_bonus', { referredUserId: user.id })
+        }
       }
     }
 
@@ -310,6 +362,7 @@ export class MemoryStore {
       duplicate: false,
       referralBonusAwarded,
       coinsAwarded,
+      ranked,
       ...ranks,
     }
   }
@@ -337,7 +390,7 @@ export class MemoryStore {
     const rows = [...this.users.values()].map((user) => {
       const owned = this.cards.filter((card) => card.ownerUserId === user.id)
       const dailyScore = this.completions
-        .filter((row) => row.userId === user.id && row.mode === 'daily' && row.istDate === istDate)
+        .filter((row) => row.userId === user.id && row.mode === 'daily' && row.istDate === istDate && row.ranked)
         .reduce((sum, row) => sum + row.score, 0)
       return {
         username: user.username,

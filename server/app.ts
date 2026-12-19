@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import cookieParser from 'cookie-parser'
@@ -16,6 +17,8 @@ import {
   USERNAME_RESERVED,
   verifyPassword,
 } from './auth.ts'
+import { ensureDevice } from './device.ts'
+import { suggestUsername, verifyGoogleIdToken, type GoogleVerifier } from './google.ts'
 import { MemoryStore } from './memory.ts'
 import type { PgStore } from './pg.ts'
 import type { CoinSpendItem } from '../src/game/coins.ts'
@@ -35,10 +38,18 @@ function isUniqueViolation(error: unknown): boolean {
   return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code?: string }).code === '23505')
 }
 
-export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memory'; serveStatic?: boolean }) {
+export function createApp(
+  store: Store,
+  options?: { dbMode?: 'connected' | 'memory'; serveStatic?: boolean; googleVerifier?: GoogleVerifier },
+) {
   const app = express()
+  app.set('trust proxy', 1)
   app.use(express.json({ limit: '1mb' }))
   app.use(cookieParser())
+  app.use((req, res, next) => {
+    ensureDevice(req, res)
+    next()
+  })
 
   const setSession = (res: express.Response, userId: string) => {
     res.cookie(COOKIE, signSession(userId), {
@@ -50,6 +61,31 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
   }
 
   const currentUserId = (req: express.Request) => readSession(req.cookies?.[COOKIE])
+  const googleClientId = () => process.env.GOOGLE_CLIENT_ID || null
+  const deviceOf = (req: express.Request, res: express.Response) => ensureDevice(req, res)
+
+  const syncGuestProgress = async (
+    userId: string,
+    guestProgress: GuestSyncItem[],
+    deviceId: string,
+  ): Promise<{ profile: PublicProfile; minted: unknown[]; referralBonusAwarded: number }> => {
+    let minted: unknown[] = []
+    let profile = (await profileWithRanks(userId))!
+    let referralBonusAwarded = 0
+    for (const item of guestProgress) {
+      const result = await maybe(
+        store.complete(userId, {
+          ...item,
+          deviceId,
+          guestSync: true,
+        }),
+      )
+      profile = result.profile
+      minted = minted.concat(result.minted)
+      referralBonusAwarded = Math.max(referralBonusAwarded, result.referralBonusAwarded)
+    }
+    return { profile, minted, referralBonusAwarded }
+  }
 
   const profileWithRanks = async (userId: string): Promise<PublicProfile | null> => {
     const user = await maybe(store.getUser(userId))
@@ -107,6 +143,7 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
         if (referrer) referredByUserId = referrer.id
       }
 
+      const device = deviceOf(req, res)
       const user = await maybe(
         store.createUser({
           email,
@@ -115,24 +152,19 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
           passwordHash: hashPassword(password),
           avatarId: resolveAvatarId(avatarId),
           referredByUserId,
+          signupDeviceId: device.deviceId,
+          signupIpHash: device.ipHash,
         }),
       )
       const guestProgress = Array.isArray(req.body.guestProgress) ? (req.body.guestProgress as GuestSyncItem[]) : []
-      let minted: unknown[] = []
-      let profile = (await profileWithRanks(user.id))!
-      let referralBonusAwarded = 0
-      for (const item of guestProgress) {
-        const result = await maybe(store.complete(user.id, item))
-        profile = result.profile
-        minted = minted.concat(result.minted)
-        referralBonusAwarded = Math.max(referralBonusAwarded, result.referralBonusAwarded)
-      }
+      const synced = await syncGuestProgress(user.id, guestProgress, device.deviceId)
       setSession(res, user.id)
       res.json({
-        profile,
-        minted,
-        referralBonusAwarded,
-        googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID),
+        profile: synced.profile,
+        minted: synced.minted,
+        referralBonusAwarded: synced.referralBonusAwarded,
+        googleEnabled: Boolean(googleClientId()),
+        googleClientId: googleClientId(),
       })
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -163,13 +195,131 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
   app.get('/api/auth/me', async (req, res) => {
     const userId = currentUserId(req)
     if (!userId) {
-      res.json({ profile: null, googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID) })
+      res.json({
+        profile: null,
+        googleEnabled: Boolean(googleClientId()),
+        googleClientId: googleClientId(),
+      })
       return
     }
     res.json({
       profile: await profileWithRanks(userId),
-      googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID),
+      googleEnabled: Boolean(googleClientId()),
+      googleClientId: googleClientId(),
     })
+  })
+
+  app.get('/api/auth/config', (_req, res) => {
+    res.json({
+      googleEnabled: Boolean(googleClientId()),
+      googleClientId: googleClientId(),
+    })
+  })
+
+  app.post('/api/auth/google', async (req, res) => {
+    try {
+      const credential = String(req.body.credential ?? '')
+      if (!credential) {
+        res.status(400).json({ error: 'Google sign-in could not be verified.' })
+        return
+      }
+      const verifier = options?.googleVerifier ?? verifyGoogleIdToken
+      const identity = await verifier(credential)
+      const email = normalizeEmail(identity.email)
+      if (!identity.sub || !isValidEmail(email) || !identity.emailVerified) {
+        res.status(401).json({ error: 'Google sign-in could not be verified.' })
+        return
+      }
+
+      const device = deviceOf(req, res)
+      const existing =
+        (await maybe(store.findUserByGoogleSub(identity.sub))) ?? (await maybe(store.findUserByEmail(email)))
+      const guestProgress = Array.isArray(req.body.guestProgress) ? (req.body.guestProgress as GuestSyncItem[]) : []
+
+      if (existing) {
+        if (existing.googleSub && existing.googleSub !== identity.sub) {
+          res.status(409).json({ error: 'That email is already registered.' })
+          return
+        }
+        await maybe(store.linkGoogle(existing.id, identity.sub))
+        const synced = await syncGuestProgress(existing.id, guestProgress, device.deviceId)
+        setSession(res, existing.id)
+        res.json({
+          profile: synced.profile,
+          minted: synced.minted,
+          referralBonusAwarded: synced.referralBonusAwarded,
+        })
+        return
+      }
+
+      const usernameRaw = String(req.body.username ?? '').trim()
+      if (!usernameRaw) {
+        let suggestedUsername = suggestUsername(identity.name, email, () => false)
+        for (let attempt = 0; attempt < 50; attempt += 1) {
+          const taken = await maybe(store.findUserByUsername(suggestedUsername))
+          if (!taken) break
+          suggestedUsername = suggestUsername(`${identity.name}${attempt + 1}`, email, () => false)
+        }
+        res.json({
+          needsUsername: true,
+          email,
+          displayName: identity.name,
+          suggestedUsername,
+        })
+        return
+      }
+
+      const username = normalizeUsername(usernameRaw)
+      if (!isValidUsername(username)) {
+        res.status(400).json({ error: 'Pick a username of 3–20 letters, numbers, or underscores.' })
+        return
+      }
+      if (!canClaimUsername(username, email)) {
+        res.status(409).json({ error: USERNAME_RESERVED })
+        return
+      }
+      if (await maybe(store.findUserByUsername(username))) {
+        res.status(409).json({ error: USERNAME_TAKEN })
+        return
+      }
+
+      let referredByUserId: string | null = null
+      const ref = normalizeUsername(String(req.body.ref ?? ''))
+      if (ref && isValidUsername(ref) && ref !== username) {
+        const referrer = await maybe(store.findUserByUsername(ref))
+        if (referrer) referredByUserId = referrer.id
+      }
+
+      const user = await maybe(
+        store.createUser({
+          email,
+          username,
+          displayName: identity.name || username,
+          passwordHash: hashPassword(randomBytes(24).toString('hex')),
+          avatarId: resolveAvatarId(String(req.body.avatarId ?? 'crab')),
+          referredByUserId,
+          googleSub: identity.sub,
+          emailVerified: true,
+          signupDeviceId: device.deviceId,
+          signupIpHash: device.ipHash,
+        }),
+      )
+      const synced = await syncGuestProgress(user.id, guestProgress, device.deviceId)
+      setSession(res, user.id)
+      res.json({
+        profile: synced.profile,
+        minted: synced.minted,
+        referralBonusAwarded: synced.referralBonusAwarded,
+      })
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        res.status(409).json({ error: USERNAME_TAKEN })
+        return
+      }
+      const message = error instanceof Error ? error.message : 'Google sign-in failed'
+      const status = message.includes('not configured') ? 503 : 401
+      res.status(status).json({ error: message })
+    }
   })
 
   app.patch('/api/profile/username', async (req, res) => {
@@ -235,6 +385,7 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
       return
     }
     try {
+      const device = deviceOf(req, res)
       const result = await maybe(
         store.complete(userId, {
           puzzleId: Number(req.body.puzzleId),
@@ -243,6 +394,7 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
           mistakes: Number(req.body.mistakes ?? 0),
           hintsUsed: Number(req.body.hintsUsed ?? 0),
           won: Boolean(req.body.won),
+          deviceId: device.deviceId,
         }),
       )
       res.json(result)
@@ -253,6 +405,13 @@ export function createApp(store: Store, options?: { dbMode?: 'connected' | 'memo
 
   app.post('/api/puzzles/complete', completeHandler)
   app.post('/api/completions', completeHandler)
+
+  app.post('/api/daily/guest-attempt', async (req, res) => {
+    const device = deviceOf(req, res)
+    const istDate = String(req.body.istDate || getISTDateString())
+    await maybe(store.recordGuestDailyAttempt(device.deviceId, istDate))
+    res.json({ ok: true, istDate })
+  })
 
   app.post('/api/coins/spend', async (req, res) => {
     const userId = currentUserId(req)

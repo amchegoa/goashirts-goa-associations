@@ -17,7 +17,7 @@ export type AvatarId = (typeof AVATAR_IDS)[number]
 
 export const DEFAULT_AVATAR_ID: AvatarId = 'crab'
 
-export const AVATAR_CACHE_VERSION = '2'
+export const AVATAR_CACHE_VERSION = '3'
 
 export const LEGACY_AVATAR_MAP: Record<string, AvatarId> = {
   palm: 'patrao',

@@ -20,6 +20,9 @@ export interface UserRecord {
   streakFreezes: number
   referredByUserId: string | null
   referralRewarded: boolean
+  signupDeviceId: string | null
+  signupIpHash: string | null
+  emailVerified: boolean
 }
 
 export interface CompletionRecord {
@@ -32,6 +35,7 @@ export interface CompletionRecord {
   mistakes: number
   stars: number
   completedAt: string
+  ranked: boolean
 }
 
 export interface UserCardRecord {
@@ -114,6 +118,8 @@ export interface CompleteInput {
   mistakes: number
   hintsUsed: number
   won: boolean
+  deviceId?: string | null
+  guestSync?: boolean
 }
 
 export interface CompleteResult {
@@ -122,6 +128,7 @@ export interface CompleteResult {
   duplicate: boolean
   referralBonusAwarded: number
   coinsAwarded: number
+  ranked: boolean
   dailyRank: number | null
   dailyTotal: number
   allTimeRank: number | null
@@ -151,6 +158,10 @@ export interface CreateUserInput {
   passwordHash: string
   avatarId?: string
   referredByUserId?: string | null
+  googleSub?: string | null
+  emailVerified?: boolean
+  signupDeviceId?: string | null
+  signupIpHash?: string | null
 }
 
 export interface SpendInput {

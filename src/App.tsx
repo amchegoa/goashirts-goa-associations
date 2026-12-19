@@ -3,8 +3,10 @@ import {
   completePuzzle,
   fetchLeaderboard,
   fetchMe,
+  googleSignIn,
   loginAccount,
   logoutAccount,
+  recordGuestDailyAttempt,
   registerAccount,
   spendCoins,
   updateAvatar,
@@ -131,7 +133,10 @@ export default function App() {
   const [lastScore, setLastScore] = useState(0)
   const [copied, setCopied] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
-  const [googleEnabled, setGoogleEnabled] = useState(false)
+  const [googleClientId, setGoogleClientId] = useState<string | null>(null)
+  const [googleCredential, setGoogleCredential] = useState('')
+  const [googleNeedsUsername, setGoogleNeedsUsername] = useState(false)
+  const [practiceNote, setPracticeNote] = useState('')
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
   const [authError, setAuthError] = useState('')
@@ -186,7 +191,7 @@ export default function App() {
     void fetchMe()
       .then((data) => {
         setProfile(data.profile)
-        setGoogleEnabled(data.googleEnabled)
+        setGoogleClientId(data.googleClientId)
         if (data.profile) {
           setHintsBalance(data.profile.hintsBalance)
           setTotalScore(data.profile.totalScore)
@@ -276,6 +281,11 @@ export default function App() {
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
         setShareRank(mode === 'daily' ? result.dailyRank : result.allTimeRank)
+        if (result.ranked === false) {
+          setPracticeNote("Practice run — today's daily was already played on this device")
+        } else {
+          setPracticeNote('')
+        }
         if (result.referralBonusAwarded) {
           setBonusToast(`+${result.referralBonusAwarded} Coins — invite bonus!`)
           window.setTimeout(() => setBonusToast(''), 2200)
@@ -284,6 +294,9 @@ export default function App() {
         // Keep local progress if the ledger is briefly unavailable.
       }
     } else {
+      if (mode === 'daily') {
+        void recordGuestDailyAttempt(today).catch(() => undefined)
+      }
       if (won && next.mistakes === 0) setHintsBalance((value) => value + 1)
       if (won && puzzle.id <= 36) {
         let bag = { guestCards, guestSerial }
@@ -572,6 +585,93 @@ export default function App() {
       setCopied(false)
     }
   }
+
+  const pendingRef = () => {
+    try {
+      return localStorage.getItem(PENDING_REF_KEY)
+    } catch {
+      return null
+    }
+  }
+
+  const applySignedInProfile = (next: Profile, referralBonusAwarded = 0) => {
+    setProfile(next)
+    setHintsBalance(next.hintsBalance)
+    setTotalScore(next.totalScore)
+    setShareRank(mode === 'daily' ? next.dailyRank : next.allTimeRank)
+    try {
+      localStorage.removeItem(PENDING_REF_KEY)
+    } catch {
+      // Ignore storage failures.
+    }
+    if (referralBonusAwarded) {
+      setBonusToast(`+${referralBonusAwarded} Coins — invite bonus!`)
+      window.setTimeout(() => setBonusToast(''), 2200)
+    }
+    setGoogleNeedsUsername(false)
+    setGoogleCredential('')
+    setAuthOpen(false)
+  }
+
+  const finishGoogle = async (credential: string, username?: string) => {
+    setAuthError('')
+    try {
+      const result = await googleSignIn({
+        credential,
+        username,
+        avatarId: authAvatar,
+        ref: pendingRef(),
+        guestProgress: guestLog,
+      })
+      if (result.needsUsername) {
+        setGoogleCredential(credential)
+        setGoogleNeedsUsername(true)
+        setAuthForm((current) => ({
+          ...current,
+          email: result.email ?? current.email,
+          username: result.suggestedUsername ?? current.username,
+          displayName: result.displayName ?? current.displayName,
+        }))
+        return
+      }
+      if (!result.profile) throw new Error('Could not finish Google sign-in')
+      applySignedInProfile(result.profile, result.referralBonusAwarded ?? 0)
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Could not continue with Google')
+    }
+  }
+
+  const finishGoogleRef = useRef(finishGoogle)
+  useEffect(() => {
+    finishGoogleRef.current = finishGoogle
+  })
+
+  useEffect(() => {
+    if (!googleClientId) return
+    const initialize = () => {
+      window.google?.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: (response) => {
+          if (response.credential) void finishGoogleRef.current(response.credential)
+        },
+      })
+    }
+    if (window.google?.accounts.id) {
+      initialize()
+      return
+    }
+    const existing = document.querySelector<HTMLScriptElement>('script[data-gsi="1"]')
+    if (existing) {
+      existing.addEventListener('load', initialize)
+      return () => existing.removeEventListener('load', initialize)
+    }
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.dataset.gsi = '1'
+    script.onload = initialize
+    document.head.appendChild(script)
+  }, [googleClientId])
 
   const submitAuth = async () => {
     setAuthError('')
@@ -996,46 +1096,101 @@ export default function App() {
       )}
 
       {authOpen && (
-        <div className="overlay" onClick={() => setAuthOpen(false)}>
+        <div
+          className="overlay"
+          onClick={() => {
+            setAuthOpen(false)
+            setGoogleNeedsUsername(false)
+            setGoogleCredential('')
+          }}
+        >
           <div className="modal" onClick={(event) => event.stopPropagation()}>
-            <h2>{authMode === 'register' ? 'Create account' : 'Welcome back'}</h2>
-            <p>Save your streak, score, and solved boards. Guests can still play today’s puzzle.</p>
-            <div className="auth-form">
-              <input placeholder="Email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} />
-              {authMode === 'register' && (
-                <input placeholder="@username" value={authForm.username} onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })} />
-              )}
-              <input placeholder="Password" type="password" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} />
-              {authMode === 'register' && (
-                <div className="avatar-picker" role="listbox" aria-label="Choose a Goan avatar">
-                  {AVATARS.map((avatar) => (
-                    <button
-                      key={avatar.id}
-                      type="button"
-                      className={`avatar-choice${authAvatar === avatar.id ? ' active' : ''}`}
-                      aria-label={avatar.label}
-                      onClick={() => setAuthAvatar(avatar.id)}
-                    >
-                      <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
-                    </button>
-                  ))}
+            {googleNeedsUsername ? (
+              <>
+                <h2>Pick your @username & avatar</h2>
+                <p>Finish creating your verified Google account for Goa Grid.</p>
+                <div className="auth-form">
+                  <input
+                    placeholder="@username"
+                    value={authForm.username}
+                    onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })}
+                  />
+                  <div className="avatar-picker" role="listbox" aria-label="Choose a Goan avatar">
+                    {AVATARS.map((avatar) => (
+                      <button
+                        key={avatar.id}
+                        type="button"
+                        className={`avatar-choice${authAvatar === avatar.id ? ' active' : ''}`}
+                        aria-label={avatar.label}
+                        onClick={() => setAuthAvatar(avatar.id)}
+                      >
+                        <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
-            </div>
-            {authError && <p className="auth-error">{authError}</p>}
-            <div className="modal-actions">
-              <button className="primary-btn" type="button" onClick={() => void submitAuth()}>
-                {authMode === 'register' ? 'Sign up' : 'Sign in'}
-              </button>
-              <button className="ghost-btn" type="button" onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
-                {authMode === 'register' ? 'Have an account? Sign in' : 'Need an account? Sign up'}
-              </button>
-              {googleEnabled && (
-                <button className="ghost-btn" type="button">
-                  Continue with Google
-                </button>
-              )}
-            </div>
+                {authError && <p className="auth-error">{authError}</p>}
+                <div className="modal-actions">
+                  <button className="primary-btn" type="button" onClick={() => void finishGoogle(googleCredential, authForm.username)}>
+                    Save and play
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>{authMode === 'register' ? 'Create account' : 'Welcome back'}</h2>
+                <p>Save your streak, score, and solved boards. Guests can still play today’s puzzle.</p>
+                {googleClientId && (
+                  <>
+                    <button
+                      className="google-btn"
+                      type="button"
+                      onClick={() => {
+                        if (!window.google?.accounts.id) {
+                          setAuthError('Google sign-in is still loading. Try again in a moment.')
+                          return
+                        }
+                        window.google.accounts.id.prompt()
+                      }}
+                    >
+                      Continue with Google
+                    </button>
+                    <div className="auth-divider">or with email</div>
+                  </>
+                )}
+                <div className="auth-form">
+                  <input placeholder="Email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} />
+                  {authMode === 'register' && (
+                    <input placeholder="@username" value={authForm.username} onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })} />
+                  )}
+                  <input placeholder="Password" type="password" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} />
+                  {authMode === 'register' && (
+                    <div className="avatar-picker" role="listbox" aria-label="Choose a Goan avatar">
+                      {AVATARS.map((avatar) => (
+                        <button
+                          key={avatar.id}
+                          type="button"
+                          className={`avatar-choice${authAvatar === avatar.id ? ' active' : ''}`}
+                          aria-label={avatar.label}
+                          onClick={() => setAuthAvatar(avatar.id)}
+                        >
+                          <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {authError && <p className="auth-error">{authError}</p>}
+                <div className="modal-actions">
+                  <button className="primary-btn" type="button" onClick={() => void submitAuth()}>
+                    {authMode === 'register' ? 'Sign up' : 'Sign in'}
+                  </button>
+                  <button className="ghost-btn" type="button" onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
+                    {authMode === 'register' ? 'Have an account? Sign in' : 'Need an account? Sign up'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1103,6 +1258,7 @@ export default function App() {
               {mode === 'daily' ? `Daily Puzzle #${dailyPuzzle.id}` : `Level ${levelId}`} · {puzzle.name} · {lastScore} pts
             </p>
             <p className="result-streak">Streak {displayStats.streak}</p>
+            {practiceNote && <p className="practice-note">{practiceNote}</p>}
             <div className="share-grid" aria-label="Guess grid">
               {game.guesses.map((guess, index) => (
                 <div className="share-row" key={`${guess.words.join('-')}-${index}`}>

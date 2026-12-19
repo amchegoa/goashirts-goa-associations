@@ -43,7 +43,39 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function fetchMe() {
-  return request<{ profile: Profile | null; googleEnabled: boolean }>('/api/auth/me')
+  return request<{ profile: Profile | null; googleEnabled: boolean; googleClientId: string | null }>('/api/auth/me')
+}
+
+export function fetchAuthConfig() {
+  return request<{ googleEnabled: boolean; googleClientId: string | null }>('/api/auth/config')
+}
+
+export function googleSignIn(body: {
+  credential: string
+  username?: string
+  avatarId?: string
+  ref?: string | null
+  guestProgress?: unknown[]
+}) {
+  return request<{
+    needsUsername?: boolean
+    email?: string
+    displayName?: string
+    suggestedUsername?: string
+    profile?: Profile
+    minted?: MintedCard[]
+    referralBonusAwarded?: number
+  }>('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+export function recordGuestDailyAttempt(istDate: string) {
+  return request<{ ok: true; istDate: string }>('/api/daily/guest-attempt', {
+    method: 'POST',
+    body: JSON.stringify({ istDate }),
+  })
 }
 
 export function registerAccount(body: {
@@ -97,6 +129,7 @@ export function completePuzzle(body: {
     dailyTotal: number
     allTimeRank: number | null
     allTimeTotal: number
+    ranked: boolean
   }>('/api/completions', {
     method: 'POST',
     body: JSON.stringify(body),
