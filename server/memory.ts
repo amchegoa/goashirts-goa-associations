@@ -378,6 +378,14 @@ export class MemoryStore {
     }
   }
 
+  referralSummary(userId: string) {
+    const friendsInvited = [...this.users.values()].filter((user) => user.referredByUserId === userId).length
+    const coinsEarned = this.coinTransactions
+      .filter((row) => row.userId === userId && row.reason === 'referral_bonus' && row.delta > 0)
+      .reduce((sum, row) => sum + row.delta, 0)
+    return { friendsInvited, coinsEarned }
+  }
+
   cardsFor(userId: string) {
     return this.cards.filter((card) => card.ownerUserId === userId).map(cardView)
   }

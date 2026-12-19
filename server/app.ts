@@ -457,6 +457,25 @@ export function createApp(
     res.json({ cards: await maybe(store.cardsFor(userId)) })
   })
 
+  app.get('/api/referrals/me', async (req, res) => {
+    const userId = currentUserId(req)
+    if (!userId) {
+      res.status(401).json({ error: 'Sign in to see your invite rewards.' })
+      return
+    }
+    const user = await maybe(store.getUser(userId))
+    if (!user) {
+      res.status(401).json({ error: 'Sign in to see your invite rewards.' })
+      return
+    }
+    const summary = await maybe(store.referralSummary(userId))
+    res.json({
+      friendsInvited: summary.friendsInvited,
+      coinsEarned: summary.coinsEarned,
+      username: user.username,
+    })
+  })
+
   app.get('/api/leaderboard', async (req, res) => {
     const scope = parseLeaderboardScope(req.query.scope)
     const board = await maybe(store.leaderboard(scope, getISTDateString(), currentUserId(req) ?? undefined))

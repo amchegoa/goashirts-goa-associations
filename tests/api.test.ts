@@ -356,6 +356,43 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(bought.body.coins).toBe(5)
   })
 
+  it('summarizes invited friends and referral coins for the signed-in host', async () => {
+    const { app } = appWithStore()
+    await request(app)
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', '203.0.113.40')
+      .send({ email: 'invitehost@example.com', username: 'invitehost', password: 'susegad' })
+    const friend = request.agent(app)
+    await friend
+      .post('/api/auth/register')
+      .set('X-Forwarded-For', '203.0.113.41')
+      .send({
+        email: 'invitefriend@example.com',
+        username: 'invitefriend',
+        password: 'susegad',
+        ref: 'invitehost',
+      })
+    await friend.post('/api/completions').send({
+      puzzleId: 3,
+      mode: 'archive',
+      istDate: '2026-12-19',
+      mistakes: 1,
+      hintsUsed: 0,
+      won: true,
+    })
+
+    const host = request.agent(app)
+    await host.post('/api/auth/login').send({ email: 'invitehost@example.com', password: 'susegad' })
+    const summary = await host.get('/api/referrals/me')
+    expect(summary.status).toBe(200)
+    expect(summary.body.friendsInvited).toBe(1)
+    expect(summary.body.coinsEarned).toBe(50)
+    expect(summary.body.username).toBe('invitehost')
+
+    const guest = await request(app).get('/api/referrals/me')
+    expect(guest.status).toBe(401)
+  })
+
   it('asks guests to sign in before spending coins', async () => {
     const { app } = appWithStore()
     const denied = await request(app).post('/api/coins/spend').send({ item: 'extra_hint' })

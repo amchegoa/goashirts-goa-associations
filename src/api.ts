@@ -153,6 +153,10 @@ export function spendCoins(body: {
   })
 }
 
+export function fetchReferralSummary() {
+  return request<{ friendsInvited: number; coinsEarned: number; username: string }>('/api/referrals/me')
+}
+
 export function fetchMyCards() {
   return request<{ cards: MintedCard[] }>('/api/cards/me')
 }

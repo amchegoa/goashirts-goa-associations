@@ -20,6 +20,68 @@ export async function unlockAudio(): Promise<void> {
   unlocked = true
 }
 
+const BGM_SRC = '/audio/goa-grid-bgm.mp3'
+const BGM_VOLUME = 0.22
+let bgm: HTMLAudioElement | null = null
+let bgmMissing = false
+let bgmProbe: Promise<boolean> | null = null
+
+function isPlayableAudio(response: Response): boolean {
+  const type = (response.headers.get('content-type') || '').toLowerCase()
+  return response.ok && (type.startsWith('audio/') || type.includes('mpeg') || type.includes('mp3'))
+}
+
+async function bgmAvailable(): Promise<boolean> {
+  if (typeof window === 'undefined' || bgmMissing) return false
+  if (!bgmProbe) {
+    bgmProbe = fetch(BGM_SRC, { cache: 'no-store' })
+      .then((response) => {
+        if (!isPlayableAudio(response)) {
+          bgmMissing = true
+          return false
+        }
+        return true
+      })
+      .catch(() => {
+        bgmMissing = true
+        return false
+      })
+  }
+  return bgmProbe
+}
+
+function getBgm(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || bgmMissing) return null
+  if (!bgm) {
+    bgm = new Audio()
+    bgm.loop = true
+    bgm.preload = 'none'
+    bgm.volume = BGM_VOLUME
+    bgm.addEventListener('error', () => {
+      bgmMissing = true
+      bgm = null
+    })
+  }
+  return bgm
+}
+
+export async function syncBackgroundMusic(enabled: boolean): Promise<void> {
+  if (!enabled) {
+    bgm?.pause()
+    return
+  }
+  try {
+    if (!(await bgmAvailable())) return
+    const audio = getBgm()
+    if (!audio) return
+    audio.volume = BGM_VOLUME
+    if (!audio.src) audio.src = BGM_SRC
+    await audio.play()
+  } catch {
+    // Missing file or autoplay block: stay silent.
+  }
+}
+
 function pluck(ctx: AudioContext, frequency: number, start: number, duration: number, gainValue: number, type: OscillatorType = 'triangle') {
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()

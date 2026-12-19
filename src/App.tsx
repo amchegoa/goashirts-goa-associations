@@ -8,6 +8,7 @@ import {
   loginAccount,
   logoutAccount,
   recordGuestDailyAttempt,
+  fetchReferralSummary,
   registerAccount,
   spendCoins,
   updateAvatar,
@@ -29,8 +30,17 @@ import {
   playSolve,
   playWin,
   playWrong,
+  syncBackgroundMusic,
   unlockAudio,
 } from './game/audio'
+import {
+  hasPickedAvatar,
+  loadMusicEnabled,
+  loadSfxEnabled,
+  markAvatarPicked,
+  saveMusicEnabled,
+  saveSfxEnabled,
+} from './game/audioPrefs'
 import { goldMilestonesForProgress, puzzleCardCode } from './game/cards'
 import { burstConfetti } from './game/confetti'
 import { getDailyPuzzle, getISTDateString } from './game/daily'
@@ -112,7 +122,12 @@ export default function App() {
   const confettiRef = useRef<HTMLCanvasElement>(null)
   const recordedRef = useRef<string | null>(null)
 
-  const [muted, setMuted] = useState(boot.muted)
+  const [muted, setMuted] = useState(() => !loadSfxEnabled(boot.muted))
+  const [musicOn, setMusicOn] = useState(() => loadMusicEnabled())
+  const [audioMenuOpen, setAudioMenuOpen] = useState(false)
+  const [avatarPromptOpen, setAvatarPromptOpen] = useState(false)
+  const [referralSummary, setReferralSummary] = useState({ friendsInvited: 0, coinsEarned: 0 })
+  const musicStartedRef = useRef(false)
   const [tab, setTab] = useState<AppTab>('play')
   const [mode, setMode] = useState<PlayMode>('daily')
   const [levelId, setLevelId] = useState(1)
@@ -197,6 +212,7 @@ export default function App() {
           setHintsBalance(data.profile.hintsBalance)
           setTotalScore(data.profile.totalScore)
           setShareRank(data.profile.dailyRank)
+          if (!hasPickedAvatar(data.profile.id)) setAvatarPromptOpen(true)
         }
       })
       .catch(() => undefined)
@@ -359,7 +375,27 @@ export default function App() {
 
   const onFirstPointer = () => {
     void unlockAudio()
+    if (!musicStartedRef.current) {
+      musicStartedRef.current = true
+      void syncBackgroundMusic(musicOn)
+    }
   }
+
+  useEffect(() => {
+    saveMusicEnabled(musicOn)
+    if (musicStartedRef.current) void syncBackgroundMusic(musicOn)
+  }, [musicOn])
+
+  useEffect(() => {
+    saveSfxEnabled(!muted)
+  }, [muted])
+
+  useEffect(() => {
+    if (tab !== 'invite' || !profile) return
+    void fetchReferralSummary()
+      .then((summary) => setReferralSummary({ friendsInvited: summary.friendsInvited, coinsEarned: summary.coinsEarned }))
+      .catch(() => setReferralSummary({ friendsInvited: 0, coinsEarned: 0 }))
+  }, [tab, profile])
 
   const onTile = (word: string) => {
     onFirstPointer()
@@ -478,28 +514,35 @@ export default function App() {
     }
   }
 
-  const shareInvite = async () => {
-    if (!profile) {
-      setAuthMode('register')
-      setAuthOpen(true)
-      return
-    }
-    const url = inviteUrl(profile.username)
+  const requireInviteProfile = () => {
+    if (profile) return profile
+    setAuthMode('register')
+    setAuthOpen(true)
+    return null
+  }
+
+  const copyInviteLink = async () => {
+    const current = requireInviteProfile()
+    if (!current) return
     try {
-      if (navigator.share) {
-        await navigator.share({ text: `Play Goa Grid with me 👉 ${url}`, url })
-        return
-      }
-    } catch {
-      // Fall through to clipboard.
-    }
-    try {
-      await navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(inviteUrl(current.username))
       setInviteCopied(true)
       window.setTimeout(() => setInviteCopied(false), 1400)
     } catch {
       setInviteCopied(false)
     }
+  }
+
+  const shareInviteWhatsApp = () => {
+    const current = requireInviteProfile()
+    if (!current) return
+    const url = inviteUrl(current.username)
+    const text = `Play Goa Grid with me — we both get +50 coins 👉 ${url}`
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  const shareInvite = async () => {
+    shareInviteWhatsApp()
   }
 
   const buyStreakFreeze = async () => {
@@ -523,9 +566,14 @@ export default function App() {
     try {
       const result = await updateAvatar(avatarId)
       setProfile(result.profile)
+      markAvatarPicked(result.profile.id)
     } catch (error) {
       setShopError(error instanceof Error ? error.message : 'Could not update avatar')
     }
+  }
+
+  const maybePromptAvatar = (next: Profile) => {
+    if (!hasPickedAvatar(next.id)) setAvatarPromptOpen(true)
   }
 
   const onShuffle = () => {
@@ -644,7 +692,9 @@ export default function App() {
         return
       }
       if (!result.profile) throw new Error('Could not finish Google sign-in')
+      if (username) markAvatarPicked(result.profile.id)
       applySignedInProfile(result.profile, result.referralBonusAwarded ?? 0)
+      maybePromptAvatar(result.profile)
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Could not continue with Google')
     }
@@ -705,6 +755,7 @@ export default function App() {
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
         setShareRank(mode === 'daily' ? result.profile.dailyRank : result.profile.allTimeRank)
+        markAvatarPicked(result.profile.id)
         try {
           localStorage.removeItem(PENDING_REF_KEY)
         } catch {
@@ -720,6 +771,7 @@ export default function App() {
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
         setShareRank(mode === 'daily' ? result.profile.dailyRank : result.profile.allTimeRank)
+        maybePromptAvatar(result.profile)
       }
       setAuthOpen(false)
     } catch (error) {
@@ -764,9 +816,29 @@ export default function App() {
               <button className="rules-btn" type="button" onClick={() => setRulesOpen(true)}>
                 Rules
               </button>
-              <button className="icon-btn" type="button" aria-label={muted ? 'Unmute sounds' : 'Mute sounds'} onClick={() => setMuted((value) => !value)}>
-                {muted ? '🔇' : '🔊'}
-              </button>
+              <div className="audio-menu">
+                <button
+                  className="icon-btn"
+                  type="button"
+                  aria-label="Music and sound settings"
+                  aria-expanded={audioMenuOpen}
+                  onClick={() => setAudioMenuOpen((value) => !value)}
+                >
+                  {muted && !musicOn ? '🔇' : '🔊'}
+                </button>
+                {audioMenuOpen && (
+                  <div className="audio-popover" role="dialog" aria-label="Audio settings">
+                    <button type="button" onClick={() => setMusicOn((value) => !value)}>
+                      <span>Music</span>
+                      <b>{musicOn ? 'On' : 'Off'}</b>
+                    </button>
+                    <button type="button" onClick={() => setMuted((value) => !value)}>
+                      <span>Sound Effects</span>
+                      <b>{muted ? 'Off' : 'On'}</b>
+                    </button>
+                  </div>
+                )}
+              </div>
               {!profile && (
                 <button className="account-btn" type="button" onClick={() => setAuthOpen(true)}>
                   Sign in
@@ -790,7 +862,10 @@ export default function App() {
           <>
             <section className="meta">
               <div className="meta-copy">
-                <div className="meta-kicker">{mode === 'daily' ? `Goa Grid · Daily #${dailyPuzzle.id}` : `Goa Grid · Level ${levelId}`}</div>
+                <div className="meta-kicker-row">
+                  <div className="meta-kicker">{mode === 'daily' ? `Goa Grid · Daily #${dailyPuzzle.id}` : `Goa Grid · Level ${levelId}`}</div>
+                  <button className="levels-link" type="button" onClick={() => setTab('levels')}>Levels</button>
+                </div>
                 <div className="meta-title-row">
                   <div className="meta-title">{puzzle.name}</div>
                   <GradePill grade={puzzle.difficulty_grade} />
@@ -1019,6 +1094,43 @@ export default function App() {
           </section>
         )}
 
+        {tab === 'invite' && (
+          <section className="panel invite-panel">
+            <div className="invite-hero">
+              <p className="invite-kicker">Invite reward</p>
+              <h2>Invite a friend — Both get +50 coins</h2>
+              <p>When your friend joins with your link and plays their first game, you both get +50 coins.</p>
+              <p>Same-device and same-network signups still play normally, and those invite coins stay blocked.</p>
+            </div>
+            {profile ? (
+              <>
+                <div className="invite-summary">
+                  <div><b>{referralSummary.friendsInvited}</b><span>Friends invited</span></div>
+                  <div><b>{referralSummary.coinsEarned}</b><span>Coins earned</span></div>
+                </div>
+                <p className="invite-link">{inviteUrl(profile.username)}</p>
+                <button className="primary-btn" type="button" onClick={() => shareInviteWhatsApp()}>
+                  Share on WhatsApp
+                </button>
+                <button className="ghost-btn" type="button" onClick={() => void copyInviteLink()}>
+                  {inviteCopied ? 'Invite link copied!' : 'Copy Invite Link'}
+                </button>
+              </>
+            ) : (
+              <button
+                className="primary-btn"
+                type="button"
+                onClick={() => {
+                  setAuthMode('register')
+                  setAuthOpen(true)
+                }}
+              >
+                Sign In / Claim Username
+              </button>
+            )}
+          </section>
+        )}
+
         {tab === 'games' && (
           <section className="panel games-hub">
             <div className="hub-brand">
@@ -1038,7 +1150,7 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <div className="avatar-picker" role="listbox" aria-label="Goan avatars">
+              <div className="avatar-picker named" role="listbox" aria-label="Goan avatars">
                 {AVATARS.map((avatar) => (
                   <button
                     key={avatar.id}
@@ -1048,6 +1160,7 @@ export default function App() {
                     onClick={() => void pickAvatar(avatar.id)}
                   >
                     <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
+                    <span>{avatar.label}</span>
                   </button>
                 ))}
               </div>
@@ -1057,7 +1170,7 @@ export default function App() {
                 <div className="stat"><b>{solvedCount}</b><span>Solved</span></div>
               </div>
               <div className="hub-actions">
-                <button className="primary-btn" type="button" onClick={() => void shareInvite()}>
+                <button className="primary-btn" type="button" onClick={() => setTab('invite')}>
                   Invite (+50 Coins)
                 </button>
                 <button className="ghost-btn" type="button" onClick={() => void buyStreakFreeze()}>
@@ -1117,8 +1230,8 @@ export default function App() {
         <nav className="tabbar">
           {([
             ['play', 'Play'],
-            ['levels', 'Levels'],
             ['ranks', 'Ranks'],
+            ['invite', 'Invite'],
             ['games', 'Games'],
           ] as const).map(([id, label]) => (
             <button
@@ -1202,6 +1315,44 @@ export default function App() {
         </div>
       )}
 
+      {avatarPromptOpen && profile && (
+        <div className="overlay" onClick={() => { markAvatarPicked(profile.id); setAvatarPromptOpen(false) }}>
+          <div className="modal" onClick={(event) => event.stopPropagation()}>
+            <h2>Pick your avatar</h2>
+            <p>Choose a Goan character for your profile. You can change it later.</p>
+            <div className="avatar-picker named" role="listbox" aria-label="Pick your avatar">
+              {AVATARS.map((avatar) => (
+                <button
+                  key={avatar.id}
+                  type="button"
+                  className={`avatar-choice${profile.avatarId === avatar.id ? ' active' : ''}`}
+                  aria-label={avatar.label}
+                  onClick={() => {
+                    void pickAvatar(avatar.id)
+                    setAvatarPromptOpen(false)
+                  }}
+                >
+                  <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
+                  <span>{avatar.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="modal-actions">
+              <button
+                className="ghost-btn"
+                type="button"
+                onClick={() => {
+                  markAvatarPicked(profile.id)
+                  setAvatarPromptOpen(false)
+                }}
+              >
+                Skip for now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {authOpen && (
         <div
           className="overlay"
@@ -1223,7 +1374,8 @@ export default function App() {
                     value={authForm.username}
                     onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })}
                   />
-                  <div className="avatar-picker" role="listbox" aria-label="Choose a Goan avatar">
+                  <p className="avatar-pick-title">Pick your avatar</p>
+                  <div className="avatar-picker named" role="listbox" aria-label="Pick your avatar">
                     {AVATARS.map((avatar) => (
                       <button
                         key={avatar.id}
@@ -1233,6 +1385,7 @@ export default function App() {
                         onClick={() => setAuthAvatar(avatar.id)}
                       >
                         <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
+                        <span>{avatar.label}</span>
                       </button>
                     ))}
                   </div>
@@ -1281,19 +1434,24 @@ export default function App() {
                   )}
                   <input placeholder="Password" type="password" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} />
                   {authMode === 'register' && (
-                    <div className="avatar-picker" role="listbox" aria-label="Choose a Goan avatar">
-                      {AVATARS.map((avatar) => (
-                        <button
-                          key={avatar.id}
-                          type="button"
-                          className={`avatar-choice${authAvatar === avatar.id ? ' active' : ''}`}
-                          aria-label={avatar.label}
-                          onClick={() => setAuthAvatar(avatar.id)}
-                        >
-                          <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
-                        </button>
-                      ))}
-                    </div>
+                    <>
+                      <p className="avatar-pick-title">Pick your avatar</p>
+                      <div className="avatar-picker named" role="listbox" aria-label="Pick your avatar">
+                        {AVATARS.map((avatar) => (
+                          <button
+                            key={avatar.id}
+                            type="button"
+                            className={`avatar-choice${authAvatar === avatar.id ? ' active' : ''}`}
+                            aria-label={avatar.label}
+                            onClick={() => setAuthAvatar(avatar.id)}
+                          >
+                            <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
+                            <span>{avatar.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="auth-hint">You can skip for now and change it later in Profile.</p>
+                    </>
                   )}
                 </div>
                 {authError && <p className="auth-error">{authError}</p>}
@@ -1388,6 +1546,18 @@ export default function App() {
               <button className="primary-btn" type="button" onClick={() => void shareResult()}>
                 Share / WhatsApp
               </button>
+              {game.status === 'won' && (
+                <button
+                  className="ghost-btn"
+                  type="button"
+                  onClick={() => {
+                    setShowResults(false)
+                    setTab('invite')
+                  }}
+                >
+                  Invite a friend (+50 coins each)
+                </button>
+              )}
               <button className="ghost-btn" type="button" onClick={() => startLevel(nextLevelId)}>
                 Next Puzzle
               </button>

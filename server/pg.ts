@@ -657,6 +657,18 @@ export class PgStore {
     }
   }
 
+  async referralSummary(userId: string) {
+    const friends = await this.pool.query('SELECT COUNT(*)::int AS count FROM users WHERE referred_by_user_id = $1', [userId])
+    const coins = await this.pool.query(
+      `SELECT COALESCE(SUM(delta), 0)::int AS total FROM coin_transactions WHERE user_id = $1 AND reason = 'referral_bonus' AND delta > 0`,
+      [userId],
+    )
+    return {
+      friendsInvited: Number(friends.rows[0]?.count ?? 0),
+      coinsEarned: Number(coins.rows[0]?.total ?? 0),
+    }
+  }
+
   async cardsFor(userId: string) {
     const result = await this.pool.query('SELECT * FROM user_cards WHERE owner_user_id = $1 ORDER BY serial_number', [userId])
     return result.rows.map((row) => this.toView(row))
