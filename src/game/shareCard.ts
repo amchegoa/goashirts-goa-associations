@@ -1,63 +1,38 @@
-import type { GuessRow } from './types'
-import { TIER_COLORS } from './types'
+import { groupsFound } from './share'
+import { TIER_COLORS, type DifficultyGrade, type GuessRow } from './types'
 
-export async function renderShareCard(options: {
-  title: string
-  subtitle: string
+export interface ShareCardOptions {
+  mode: 'daily' | 'level'
+  puzzleNumber: number
+  theme: string
+  difficulty: DifficultyGrade
   guesses: GuessRow[]
   score: number
   streak: number
-  rarity: string
-  dusk?: boolean
-}): Promise<Blob> {
+  mistakes: number
+  won: boolean
+}
+
+const WIDTH = 1080
+const HEIGHT = 1350
+const PATTERN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" viewBox="0 0 220 220"><g fill="none" stroke="#f6d7a8" stroke-width="1.4" stroke-linecap="round"><path d="M28 168c4-36 12-62 12-62s10 26 14 62"/><path d="M40 108c-18-10-32-4-38 10 16-2 28 4 38 14 10-12 24-18 40-14-10-12-24-14-40-10z"/><path d="M132 168V118c0-22 18-36 48-36s48 14 48 36v50"/><path d="M148 168v-42c0-14 12-24 32-24s32 10 32 24v42"/><path d="M18 196c18-8 36-8 54 0s36 8 54 0 36-8 54 0"/><path d="M18 208c18-8 36-8 54 0s36 8 54 0 36-8 54 0"/></g></svg>`
+
+export async function renderShareCard(options: ShareCardOptions): Promise<Blob> {
   const canvas = document.createElement('canvas')
-  canvas.width = 1080
-  canvas.height = 1350
+  canvas.width = WIDTH
+  canvas.height = HEIGHT
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas unavailable')
 
-  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height)
-  if (options.dusk) {
-    gradient.addColorStop(0, '#17323f')
-    gradient.addColorStop(0.55, '#354b57')
-    gradient.addColorStop(1, '#1f3340')
-  } else {
-    gradient.addColorStop(0, '#f6efe2')
-    gradient.addColorStop(0.5, '#eddcc4')
-    gradient.addColorStop(1, '#dfebe6')
-  }
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  await loadShareFonts()
+  const pattern = await loadPattern()
 
-  roundRect(ctx, 70, 90, 940, 1170, 48)
-  ctx.fillStyle = 'rgba(255, 248, 236, 0.88)'
-  ctx.fill()
-
-  ctx.fillStyle = '#1f1a17'
-  ctx.font = '700 42px Fraunces, Georgia, serif'
-  ctx.fillText('goashirts', 120, 180)
-  ctx.font = '800 28px Nunito Sans, sans-serif'
-  ctx.fillStyle = '#6b5344'
-  ctx.fillText(options.title, 120, 230)
-  ctx.font = '700 24px Nunito Sans, sans-serif'
-  ctx.fillText(options.subtitle, 120, 270)
-
-  options.guesses.forEach((guess, row) => {
-    guess.difficulties.forEach((tier, col) => {
-      ctx.fillStyle = TIER_COLORS[tier]
-      roundRect(ctx, 120 + col * 92, 320 + row * 92, 78, 78, 16)
-      ctx.fill()
-    })
-  })
-
-  ctx.fillStyle = '#1f1a17'
-  ctx.font = '800 36px Nunito Sans, sans-serif'
-  ctx.fillText(`Score ${options.score}`, 120, 980)
-  ctx.fillText(`Streak ${options.streak}`, 120, 1035)
-  ctx.fillText(options.rarity, 120, 1090)
-  ctx.font = '700 24px Nunito Sans, sans-serif'
-  ctx.fillStyle = '#6b5344'
-  ctx.fillText('goashirts.com', 120, 1160)
+  paintBackdrop(ctx, pattern)
+  paintHeader(ctx, options)
+  paintHero(ctx, options)
+  paintGrid(ctx, options.guesses)
+  paintStats(ctx, options)
+  paintFooter(ctx)
 
   return await new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -65,6 +40,207 @@ export async function renderShareCard(options: {
       else reject(new Error('Could not render share card'))
     }, 'image/png')
   })
+}
+
+async function loadShareFonts() {
+  if (!document.fonts) return
+  await Promise.all([
+    document.fonts.load('700 78px Fraunces'),
+    document.fonts.load('800 42px "Nunito Sans"'),
+    document.fonts.load('800 26px "Nunito Sans"'),
+    document.fonts.ready,
+  ])
+}
+
+async function loadPattern(): Promise<HTMLImageElement | null> {
+  try {
+    const image = new Image()
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PATTERN_SVG)}`
+    await image.decode()
+    return image
+  } catch {
+    return null
+  }
+}
+
+function paintBackdrop(ctx: CanvasRenderingContext2D, pattern: HTMLImageElement | null) {
+  const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT)
+  gradient.addColorStop(0, '#17323f')
+  gradient.addColorStop(0.52, '#354b57')
+  gradient.addColorStop(1, '#1f3340')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, WIDTH, HEIGHT)
+
+  const glow = ctx.createRadialGradient(540, 40, 20, 540, 160, 560)
+  glow.addColorStop(0, 'rgba(251, 191, 36, 0.38)')
+  glow.addColorStop(1, 'rgba(251, 191, 36, 0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, WIDTH, HEIGHT)
+
+  if (pattern) {
+    ctx.save()
+    ctx.globalAlpha = 0.22
+    for (let y = -20; y < HEIGHT; y += 220) {
+      for (let x = -20; x < WIDTH; x += 220) {
+        ctx.drawImage(pattern, x, y, 220, 220)
+      }
+    }
+    ctx.restore()
+  }
+}
+
+function paintHeader(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
+  roundRect(ctx, 64, 52, 208, 60, 30)
+  ctx.fillStyle = 'rgba(255, 248, 238, 0.16)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 248, 238, 0.32)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.fillStyle = '#fff8ee'
+  ctx.font = '800 28px "Nunito Sans", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('goashirts', 168, 82)
+
+  const label =
+    options.mode === 'daily' ? `GOA GRID · DAILY #${options.puzzleNumber}` : `GOA GRID · LEVEL #${options.puzzleNumber}`
+  ctx.textAlign = 'right'
+  ctx.fillStyle = '#f6d7a8'
+  ctx.font = '800 26px "Nunito Sans", sans-serif'
+  ctx.fillText(label, 1016, 68)
+
+  const grade = options.difficulty.toUpperCase()
+  ctx.font = '800 18px "Nunito Sans", sans-serif'
+  const gradeWidth = Math.max(118, ctx.measureText(grade).width + 32)
+  const gradeX = 1016 - gradeWidth
+  roundRect(ctx, gradeX, 88, gradeWidth, 36, 18)
+  ctx.fillStyle = gradeFill(options.difficulty)
+  ctx.fill()
+  ctx.fillStyle = gradeInk(options.difficulty)
+  ctx.textAlign = 'center'
+  ctx.fillText(grade, gradeX + gradeWidth / 2, 106)
+}
+
+function paintHero(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
+  const found = groupsFound(options.guesses)
+  const headline = !options.won ? 'SO CLOSE!' : options.mistakes === 0 ? 'PERFECT SOLVE!' : 'BOARD SOLVED!'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = '#fff6e4'
+  ctx.font = '700 76px Fraunces, Georgia, serif'
+  ctx.fillText(headline, 540, 236)
+
+  ctx.fillStyle = '#f3e2c4'
+  ctx.font = '800 34px "Nunito Sans", sans-serif'
+  ctx.fillText(options.theme, 540, 286)
+
+  if (!options.won) {
+    ctx.fillStyle = '#f6d7a8'
+    ctx.font = '800 24px "Nunito Sans", sans-serif'
+    ctx.fillText(`${found}/4 Groups Found`, 540, 324)
+  }
+}
+
+function gridMetrics(rowCount: number, lost: boolean) {
+  const rows = Math.max(rowCount, 1)
+  const cardY = lost ? 348 : 318
+  const cardBottom = 1068
+  const innerPad = 28
+  const gap = rows > 5 ? 12 : 18
+  const maxTile = 152
+  const availableH = cardBottom - cardY - innerPad * 2
+  const tile = Math.min(maxTile, Math.floor((availableH - gap * (rows - 1)) / rows))
+  const gridW = tile * 4 + gap * 3
+  const gridH = tile * rows + gap * (rows - 1)
+  const cardH = gridH + innerPad * 2
+  return { gap, tile, gridW, gridH, cardY, cardH, statsY: Math.min(1104, cardY + cardH + 20) }
+}
+
+function paintGrid(ctx: CanvasRenderingContext2D, guesses: GuessRow[]) {
+  const lost = guesses.filter((guess) => guess.correct).length < 4
+  const { gap, tile, gridW, gridH, cardY, cardH } = gridMetrics(guesses.length, lost)
+  const cardPadX = 36
+  const cardW = gridW + cardPadX * 2
+  const cardX = (WIDTH - cardW) / 2
+
+  roundRect(ctx, cardX, cardY, cardW, cardH, 40)
+  ctx.fillStyle = 'rgba(15, 28, 36, 0.38)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 248, 238, 0.22)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  const startX = (WIDTH - gridW) / 2
+  const startY = cardY + (cardH - gridH) / 2
+  const radius = Math.max(16, Math.round(tile * 0.18))
+
+  guesses.forEach((guess, row) => {
+    guess.difficulties.forEach((tier, col) => {
+      const x = startX + col * (tile + gap)
+      const y = startY + row * (tile + gap)
+      roundRect(ctx, x, y + 8, tile, tile, radius)
+      ctx.fillStyle = 'rgba(12, 18, 22, 0.35)'
+      ctx.fill()
+      roundRect(ctx, x, y, tile, tile, radius)
+      ctx.fillStyle = TIER_COLORS[tier]
+      ctx.fill()
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
+      roundRect(ctx, x + 12, y + 10, tile - 24, Math.max(12, tile * 0.14), 8)
+      ctx.fill()
+    })
+  })
+}
+
+function paintStats(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
+  const found = groupsFound(options.guesses)
+  const pills = [
+    ['SCORE', String(options.score)],
+    ['STREAK', String(options.streak)],
+    ['GROUPS', `${found}/4`],
+  ]
+  const pillW = 268
+  const gap = 22
+  const total = pillW * 3 + gap * 2
+  const startX = (WIDTH - total) / 2
+  const y = gridMetrics(options.guesses.length, !options.won).statsY
+
+  pills.forEach(([label, value], index) => {
+    const x = startX + index * (pillW + gap)
+    roundRect(ctx, x, y, pillW, 112, 28)
+    ctx.fillStyle = 'rgba(255, 248, 238, 0.94)'
+    ctx.fill()
+    ctx.fillStyle = '#6b5344'
+    ctx.font = '800 20px "Nunito Sans", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(label, x + pillW / 2, y + 38)
+    ctx.fillStyle = '#241910'
+    ctx.font = '800 42px "Nunito Sans", sans-serif'
+    ctx.fillText(value, x + pillW / 2, y + 86)
+  })
+}
+
+function paintFooter(ctx: CanvasRenderingContext2D) {
+  roundRect(ctx, 90, 1236, 900, 78, 28)
+  ctx.fillStyle = '#f6d365'
+  ctx.fill()
+  ctx.fillStyle = '#241910'
+  ctx.font = '800 30px "Nunito Sans", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('Can you beat my board?  ·  play.goashirts.com', 540, 1275)
+}
+
+function gradeFill(grade: DifficultyGrade): string {
+  if (grade === 'Easy') return '#d1fae5'
+  if (grade === 'Moderate') return '#fde68a'
+  return '#fecaca'
+}
+
+function gradeInk(grade: DifficultyGrade): string {
+  if (grade === 'Easy') return '#065f46'
+  if (grade === 'Moderate') return '#92400e'
+  return '#991b1b'
 }
 
 function roundRect(

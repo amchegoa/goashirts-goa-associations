@@ -53,17 +53,58 @@ describe('share text and results copy', () => {
 
   it('formats the daily WhatsApp share card', () => {
     const text = buildShareText({
-      mode: 'daily',
       puzzleNumber: 1,
+      theme: 'Welcome to Goa',
       guesses,
       streak: 1,
       won: true,
+      mistakes: 0,
+      score: 840,
     })
     expect(text).toBe(
-      ['goashirts · Goa Grid #1', '🟨🟨🟨🟨', '🟩🟩🟩🟩', '🟧🟧🟧🟧', '🟦🟦🟦🟦', 'Streak: 1 🔥 · goashirts.com'].join(
-        '\n',
-      ),
+      [
+        'Goa Grid #1 (Welcome to Goa) — Perfect Solve! 🏆',
+        '🟨🟨🟨🟨',
+        '🟩🟩🟩🟩',
+        '🟧🟧🟧🟧',
+        '🟦🟦🟦🟦',
+        'Score: 840 · Streak: 1',
+        'Can you beat my board? Play today’s free Goa word puzzle 👉 https://play.goashirts.com',
+      ].join('\n'),
     )
+  })
+
+  it('formats a regular win caption with score and streak', () => {
+    const text = buildShareText({
+      puzzleNumber: 2,
+      theme: 'Goan Kitchen',
+      guesses,
+      streak: 3,
+      won: true,
+      mistakes: 1,
+      score: 510,
+    })
+    expect(text).toContain('Goa Grid #2 (Goan Kitchen) — Solved! 🔥')
+    expect(text).toContain('Score: 510 · Streak: 3')
+    expect(text).toContain('https://play.goashirts.com')
+    expect(text).not.toContain('Goa Associations')
+  })
+
+  it('formats a loss caption without calling it solved', () => {
+    const text = buildShareText({
+      puzzleNumber: 2,
+      theme: 'Goan Kitchen',
+      guesses: guesses.slice(0, 2),
+      streak: 0,
+      won: false,
+      mistakes: 4,
+      score: 40,
+    })
+    expect(text).toContain('Goa Grid #2 (Goan Kitchen) — 2/4 Groups! This one got me 😅')
+    expect(text).toContain('https://play.goashirts.com')
+    expect(text).not.toContain('Solved')
+    expect(text).not.toContain('Goa Associations')
+    expect(text).not.toContain('https://goashirts.com')
   })
 
   it('picks result titles from mistakes', () => {

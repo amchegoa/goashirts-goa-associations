@@ -1,4 +1,4 @@
-import { TIER_EMOJI, type GuessRow, type PlayMode } from './types'
+import { TIER_EMOJI, type GuessRow } from './types'
 
 export function formatGuessGrid(guesses: GuessRow[]): string {
   return guesses
@@ -6,33 +6,38 @@ export function formatGuessGrid(guesses: GuessRow[]): string {
     .join('\n')
 }
 
+export function groupsFound(guesses: GuessRow[]): number {
+  return guesses.filter((guess) => guess.correct).length
+}
+
 export function buildShareText(options: {
-  mode: PlayMode
   puzzleNumber: number
+  theme: string
   guesses: GuessRow[]
   streak: number
   won: boolean
+  mistakes: number
   score?: number
-  rarity?: string
 }): string {
-  const heading =
-    options.mode === 'daily'
-      ? `goashirts · Goa Grid #${options.puzzleNumber}`
-      : `goashirts · Goa Grid Level ${options.puzzleNumber}`
-
+  const label = `Goa Grid #${options.puzzleNumber} (${options.theme})`
   const grid = formatGuessGrid(options.guesses)
-  const extras = [
-    options.score != null ? `Score: ${options.score}` : null,
-    options.rarity ? `Card: ${options.rarity}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  const streakLine =
-    options.mode === 'daily'
-      ? `Streak: ${options.streak}${options.won && options.streak > 0 ? ' 🔥' : ''} · goashirts.com`
-      : `goashirts.com`
+  const found = groupsFound(options.guesses)
 
-  return [heading, grid, extras, streakLine].filter(Boolean).join('\n')
+  if (!options.won) {
+    return [
+      `${label} — ${found}/4 Groups! This one got me 😅`,
+      grid,
+      `Can you crack today’s Goa word puzzle? 👉 https://play.goashirts.com`,
+    ].join('\n')
+  }
+
+  const result = options.mistakes === 0 ? 'Perfect Solve! 🏆' : 'Solved! 🔥'
+  return [
+    `${label} — ${result}`,
+    grid,
+    `Score: ${options.score ?? 0} · Streak: ${options.streak}`,
+    `Can you beat my board? Play today’s free Goa word puzzle 👉 https://play.goashirts.com`,
+  ].join('\n')
 }
 
 export function resultTitle(mistakes: number, won: boolean): string {

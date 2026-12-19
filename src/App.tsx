@@ -354,24 +354,27 @@ export default function App() {
   const displayStats = mode === 'daily' && game.status !== 'playing' ? recordDailyResult(stats, today, game.status === 'won') : stats
 
   const shareText = buildShareText({
-    mode,
     puzzleNumber,
+    theme: puzzle.name,
     guesses: game.guesses,
     streak: displayStats.streak,
     won: game.status === 'won',
+    mistakes: game.mistakes,
     score: lastScore,
   })
 
   const shareResult = async () => {
     try {
       const blob = await renderShareCard({
-        title: mode === 'daily' ? `Daily Puzzle #${dailyPuzzle.id}` : `Level ${levelId}`,
-        subtitle: puzzle.name,
+        mode,
+        puzzleNumber,
+        theme: puzzle.name,
+        difficulty: puzzle.difficulty_grade,
         guesses: game.guesses,
         score: lastScore,
         streak: displayStats.streak,
-        rarity: game.mistakes === 0 && game.status === 'won' ? 'Perfect board' : 'Solved',
-        dusk: mode === 'daily',
+        mistakes: game.mistakes,
+        won: game.status === 'won',
       })
       const file = new File([blob], 'goashirts-goa-grid.png', { type: 'image/png' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
