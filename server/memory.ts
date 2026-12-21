@@ -297,7 +297,8 @@ export class MemoryStore {
     })
 
     if (ranked) user.totalScore += score
-    user.hintsBalance = Math.max(0, user.hintsBalance - input.hintsUsed)
+    const spentHints = input.bankedHintsUsed ?? input.hintsUsed
+    user.hintsBalance = Math.max(0, user.hintsBalance - spentHints)
     if (input.won && input.mistakes === 0) user.hintsBalance += 1
     if (input.mode === 'daily') {
       user.streakCurrent = streak

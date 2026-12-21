@@ -29,6 +29,8 @@ describe('game engine', () => {
     expect(game.selected).toEqual([])
     expect(game.status).toBe('playing')
     expect(game.mistakes).toBe(0)
+    expect(game.freeHintsLeft).toBe(1)
+    expect(game.bankedHintsUsed).toBe(0)
   })
 
   it('caps selection at 4 and allows deselect', () => {
@@ -63,8 +65,17 @@ describe('game engine', () => {
     game = submitGuess(puzzle, game)
     expect(game.toast).toBe('One away!')
     expect(game.mistakes).toBe(1)
-    expect(game.solved).toHaveLength(0)
     expect(game.shake).toBe(true)
+    expect(game.solved).toHaveLength(0)
+  })
+
+  it('asks the player to try again after a miss that is not one away', () => {
+    let game = createGame(puzzle, 'miss')
+    game = selectWords(game, [beaches[0], food[0], festivals[0], everyday[0]])
+    game = submitGuess(puzzle, game)
+    expect(game.toast).toBe('Not quite — try again')
+    expect(game.shake).toBe(true)
+    expect(game.selected).toHaveLength(4)
   })
 
   it('does not cost a mistake for a repeated guess', () => {

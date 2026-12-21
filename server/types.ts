@@ -140,6 +140,7 @@ export interface CompleteInput {
   istDate: string
   mistakes: number
   hintsUsed: number
+  bankedHintsUsed?: number
   won: boolean
   deviceId?: string | null
   guestSync?: boolean
@@ -171,6 +172,7 @@ export interface GuestSyncItem {
   istDate: string
   mistakes: number
   hintsUsed: number
+  bankedHintsUsed?: number
   won: boolean
 }
 

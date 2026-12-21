@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import cookieParser from 'cookie-parser'
 import express from 'express'
 import { isKnownAvatarId, resolveAvatarId } from '../src/game/avatars.ts'
-import { getISTDateString } from '../src/game/daily.ts'
+import { dailyAccessError, getISTDateString } from '../src/game/daily.ts'
 import {
   hashPassword,
   canClaimUsername,
@@ -74,6 +74,17 @@ export function createApp(
     let profile = (await profileWithRanks(userId))!
     let referralBonusAwarded = 0
     for (const item of guestProgress) {
+      const access = dailyAccessError({
+        puzzleId: Number(item.puzzleId),
+        mode: item.mode === 'daily' ? 'daily' : 'archive',
+        istDate: String(item.istDate || getISTDateString()),
+        guestSync: true,
+      })
+      if (access) {
+        const error = new Error(access.error) as Error & { status: number }
+        error.status = access.status
+        throw error
+      }
       const result = await maybe(
         store.complete(userId, {
           ...item,
@@ -172,7 +183,8 @@ export function createApp(
         res.status(409).json({ error: USERNAME_TAKEN })
         return
       }
-      res.status(500).json({ error: error instanceof Error ? error.message : 'Register failed' })
+      const status = error && typeof error === 'object' && 'status' in error ? Number((error as { status: number }).status) : 500
+      res.status(status || 500).json({ error: error instanceof Error ? error.message : 'Register failed' })
     }
   })
 
@@ -387,13 +399,25 @@ export function createApp(
     }
     try {
       const device = deviceOf(req, res)
+      const puzzleId = Number(req.body.puzzleId)
+      const mode = req.body.mode === 'daily' ? 'daily' : 'archive'
+      const istDate = String(req.body.istDate || getISTDateString())
+      const access = dailyAccessError({ puzzleId, mode, istDate })
+      if (access) {
+        res.status(access.status).json({ error: access.error })
+        return
+      }
       const result = await maybe(
         store.complete(userId, {
-          puzzleId: Number(req.body.puzzleId),
-          mode: req.body.mode === 'daily' ? 'daily' : 'archive',
-          istDate: String(req.body.istDate || getISTDateString()),
+          puzzleId,
+          mode,
+          istDate,
           mistakes: Number(req.body.mistakes ?? 0),
           hintsUsed: Number(req.body.hintsUsed ?? 0),
+          bankedHintsUsed:
+            req.body.bankedHintsUsed == null || req.body.bankedHintsUsed === ''
+              ? undefined
+              : Number(req.body.bankedHintsUsed),
           won: Boolean(req.body.won),
           deviceId: device.deviceId,
         }),
@@ -410,6 +434,15 @@ export function createApp(
   app.post('/api/daily/guest-attempt', async (req, res) => {
     const device = deviceOf(req, res)
     const istDate = String(req.body.istDate || getISTDateString())
+    const today = getISTDateString()
+    if (istDate > today) {
+      res.status(403).json({ error: 'That daily puzzle is not unlocked yet.' })
+      return
+    }
+    if (istDate !== today) {
+      res.status(400).json({ error: 'Guest daily attempts are only recorded for today.' })
+      return
+    }
     await maybe(store.recordGuestDailyAttempt(device.deviceId, istDate))
     res.json({ ok: true, istDate })
   })
@@ -426,12 +459,22 @@ export function createApp(
       return
     }
     try {
+      const puzzleId = Number(req.body.puzzleId)
+      const mode = req.body.mode === 'daily' ? 'daily' : 'archive'
+      const istDate = String(req.body.istDate || getISTDateString())
+      if (item === 'extra_life') {
+        const access = dailyAccessError({ puzzleId, mode, istDate })
+        if (access) {
+          res.status(access.status).json({ error: access.error })
+          return
+        }
+      }
       const result = await maybe(
         store.spend(userId, {
           item,
-          puzzleId: Number(req.body.puzzleId),
-          mode: req.body.mode === 'daily' ? 'daily' : 'archive',
-          istDate: String(req.body.istDate || getISTDateString()),
+          puzzleId,
+          mode,
+          istDate,
         }),
       )
       res.json({

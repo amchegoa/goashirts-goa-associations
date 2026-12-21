@@ -541,8 +541,9 @@ export class PgStore {
         [randomUUID(), userId, input.puzzleId, input.mode, input.istDate, score, input.mistakes, starsFor(input.won, input.mistakes), ranked],
       )
 
+      const spentHints = input.bankedHintsUsed ?? input.hintsUsed
       const hintsBalance =
-        Math.max(0, user.hintsBalance - input.hintsUsed) + (input.won && input.mistakes === 0 ? 1 : 0)
+        Math.max(0, user.hintsBalance - spentHints) + (input.won && input.mistakes === 0 ? 1 : 0)
       const lastDailyDate = input.mode === 'daily' ? input.istDate : user.lastDailyDate
       const streakCurrent = input.mode === 'daily' ? streak : user.streakCurrent
       const streakBest = Math.max(user.streakBest, streakCurrent)

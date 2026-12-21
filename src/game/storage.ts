@@ -1,4 +1,4 @@
-import type { DailyStats, GuestCard, LevelRecord, PersistState } from './types'
+import type { DailyStats, GameState, GuestCard, LevelRecord, PersistState } from './types'
 import { STARTING_HINTS } from './types'
 
 const STORAGE_KEY = 'goashirts-goa-associations-v2'
@@ -45,14 +45,24 @@ export function defaultPersist(): PersistState {
   }
 }
 
+export function normalizeGame(game: GameState): GameState {
+  const hintsUsed = game.hintsUsed ?? 0
+  const freeHintsLeft = game.freeHintsLeft ?? (hintsUsed > 0 ? 0 : 1)
+  const bankedHintsUsed = game.bankedHintsUsed ?? (freeHintsLeft === 0 && game.freeHintsLeft == null ? hintsUsed : 0)
+  return {
+    ...game,
+    extraLivesUsed: game.extraLivesUsed ?? 0,
+    freeHintsLeft,
+    bankedHintsUsed,
+  }
+}
+
 export function loadPersist(): PersistState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return defaultPersist()
     const parsed = JSON.parse(raw) as Partial<PersistState>
-    const dailyGame = parsed.dailyGame
-      ? { ...parsed.dailyGame, extraLivesUsed: parsed.dailyGame.extraLivesUsed ?? 0 }
-      : null
+    const dailyGame = parsed.dailyGame ? normalizeGame(parsed.dailyGame) : null
     return {
       ...defaultPersist(),
       ...parsed,

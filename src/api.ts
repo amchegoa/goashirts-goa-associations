@@ -117,6 +117,7 @@ export function completePuzzle(body: {
   istDate: string
   mistakes: number
   hintsUsed: number
+  bankedHintsUsed?: number
   won: boolean
 }) {
   return request<{

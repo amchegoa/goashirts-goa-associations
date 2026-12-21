@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '../server/app'
 import { addDaysISO, istMonthStart, istWeekStart } from '../server/leaderboard'
 import { MemoryStore } from '../server/memory'
-import { getISTDateString } from '../src/game/daily'
+import { getDailyPuzzle, getDailyPuzzleForDate, getISTDateString, shiftIstDate } from '../src/game/daily'
 
 function appWithStore(options?: { googleVerifier?: (credential: string) => Promise<{ sub: string; email: string; emailVerified: boolean; name: string }> }) {
   const store = new MemoryStore()
@@ -59,9 +59,9 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(login.status).toBe(200)
 
     const complete = await agent.post('/api/puzzles/complete').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
-      istDate: '2026-12-19',
+      istDate: getISTDateString(),
       mistakes: 1,
       hintsUsed: 0,
       won: true,
@@ -352,9 +352,9 @@ describe('auth, completions, cards, and leaderboard', () => {
       password: 'susegad',
     })
     const complete = await agent.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
-      istDate: '2026-12-20',
+      istDate: getISTDateString(),
       mistakes: 0,
       hintsUsed: 0,
       won: true,
@@ -363,6 +363,40 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(complete.body.dailyTotal).toBe(1)
     expect(complete.body.profile.dailyRank).toBe(1)
     expect(complete.body.profile.coins).toBe(45)
+  })
+
+  it('rejects future dailies and accepts an unlocked past daily as archive', async () => {
+    const { app } = appWithStore()
+    const agent = request.agent(app)
+    await agent.post('/api/auth/register').send({
+      email: 'future@example.com',
+      username: 'futuregoa',
+      password: 'susegad',
+    })
+    const tomorrow = shiftIstDate(getISTDateString(), 1)
+    const future = await agent.post('/api/completions').send({
+      puzzleId: getDailyPuzzleForDate(tomorrow).id,
+      mode: 'daily',
+      istDate: tomorrow,
+      mistakes: 0,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(future.status).toBe(403)
+
+    const yesterday = shiftIstDate(getISTDateString(), -1)
+    const past = await agent.post('/api/completions').send({
+      puzzleId: getDailyPuzzleForDate(yesterday).id,
+      mode: 'archive',
+      istDate: yesterday,
+      mistakes: 1,
+      hintsUsed: 0,
+      won: true,
+    })
+    expect(past.status).toBe(200)
+
+    const guest = await request(app).post('/api/daily/guest-attempt').send({ istDate: tomorrow })
+    expect(guest.status).toBe(403)
   })
 
   it('spends coins on extra life, hint, and streak freeze', async () => {
@@ -376,9 +410,9 @@ describe('auth, completions, cards, and leaderboard', () => {
 
     const life = await agent.post('/api/coins/spend').send({
       item: 'extra_life',
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
-      istDate: '2026-12-20',
+      istDate: getISTDateString(),
     })
     expect(life.status).toBe(200)
     expect(life.body.coins).toBe(5)
@@ -397,6 +431,24 @@ describe('auth, completions, cards, and leaderboard', () => {
     expect(hint.body.coins).toBe(15)
     expect(hint.body.hintsBalance).toBe(4)
 
+    const freeHintSolve = request.agent(app)
+    await freeHintSolve.post('/api/auth/register').send({
+      email: 'freehint@example.com',
+      username: 'freehint',
+      password: 'susegad',
+    })
+    const freeComplete = await freeHintSolve.post('/api/completions').send({
+      puzzleId: 4,
+      mode: 'archive',
+      istDate: '2026-12-20',
+      mistakes: 1,
+      hintsUsed: 1,
+      bankedHintsUsed: 0,
+      won: true,
+    })
+    expect(freeComplete.status).toBe(200)
+    expect(freeComplete.body.profile.hintsBalance).toBe(3)
+
     const freeze = await rich.post('/api/coins/spend').send({ item: 'streak_freeze' })
     expect(freeze.status).toBe(400)
 
@@ -407,9 +459,9 @@ describe('auth, completions, cards, and leaderboard', () => {
       password: 'susegad',
     })
     await funded.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
-      istDate: '2026-12-20',
+      istDate: getISTDateString(),
       mistakes: 0,
       hintsUsed: 0,
       won: true,
@@ -557,9 +609,9 @@ describe('auth, completions, cards, and leaderboard', () => {
     })
     const device = cookieValue(registered, 'gs_device')
     const ranked = await first.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
-      istDate: '2026-12-20',
+      istDate: getISTDateString(),
       mistakes: 0,
       hintsUsed: 0,
       won: true,
@@ -573,9 +625,9 @@ describe('auth, completions, cards, and leaderboard', () => {
       .set('Cookie', device)
       .send({ email: 'altdaily@example.com', username: 'altdaily', password: 'susegad' })
     const practice = await second.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
-      istDate: '2026-12-20',
+      istDate: getISTDateString(),
       mistakes: 0,
       hintsUsed: 0,
       won: true,
@@ -594,7 +646,7 @@ describe('auth, completions, cards, and leaderboard', () => {
 
   it('treats a later account on a guest-played device as unranked, but ranks the signup sync', async () => {
     const { app, store } = appWithStore()
-    const guest = await request(app).post('/api/daily/guest-attempt').send({ istDate: '2026-12-20' })
+    const guest = await request(app).post('/api/daily/guest-attempt').send({ istDate: getISTDateString() })
     expect(guest.status).toBe(200)
     const device = cookieValue(guest, 'gs_device')
 
@@ -608,9 +660,9 @@ describe('auth, completions, cards, and leaderboard', () => {
         password: 'susegad',
         guestProgress: [
           {
-            puzzleId: 2,
+            puzzleId: getDailyPuzzle().id,
             mode: 'daily',
-            istDate: '2026-12-20',
+            istDate: getISTDateString(),
             mistakes: 0,
             hintsUsed: 0,
             won: true,
@@ -623,7 +675,7 @@ describe('auth, completions, cards, and leaderboard', () => {
     const laterGuest = await request(app)
       .post('/api/daily/guest-attempt')
       .set('Cookie', device)
-      .send({ istDate: '2026-12-21' })
+      .send({ istDate: getISTDateString() })
     expect(laterGuest.status).toBe(200)
 
     const spoiler = request.agent(app)
@@ -632,9 +684,9 @@ describe('auth, completions, cards, and leaderboard', () => {
       .set('Cookie', device)
       .send({ email: 'spoil@example.com', username: 'spoilgoa', password: 'susegad' })
     const spoiled = await spoiler.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
-      istDate: '2026-12-21',
+      istDate: getISTDateString(),
       mistakes: 1,
       hintsUsed: 0,
       won: true,
@@ -722,7 +774,7 @@ describe('auth, completions, cards, and leaderboard', () => {
     })
 
     const top = await leader.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
       istDate: today,
       mistakes: 0,
@@ -730,7 +782,7 @@ describe('auth, completions, cards, and leaderboard', () => {
       won: true,
     })
     const second = await runner.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
       istDate: today,
       mistakes: 2,
@@ -793,7 +845,7 @@ describe('auth, completions, cards, and leaderboard', () => {
     })
     const device = cookieValue(registered, 'gs_device')
     await first.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
       istDate: today,
       mistakes: 0,
@@ -807,7 +859,7 @@ describe('auth, completions, cards, and leaderboard', () => {
       .set('Cookie', device)
       .send({ email: 'practiceone@example.com', username: 'practiceone', password: 'susegad' })
     const spoiled = await practice.post('/api/completions').send({
-      puzzleId: 2,
+      puzzleId: getDailyPuzzle().id,
       mode: 'daily',
       istDate: today,
       mistakes: 0,

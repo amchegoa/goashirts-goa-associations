@@ -44,7 +44,18 @@ import {
 } from './game/audioPrefs'
 import { goldMilestonesForProgress, puzzleCardCode } from './game/cards'
 import { burstConfetti } from './game/confetti'
-import { formatCountdown, getDailyPuzzle, getISTDateString, msUntilNextIstMidnight, streakNudge } from './game/daily'
+import {
+  formatCountdown,
+  getDailyPuzzle,
+  getDailyPuzzleForDate,
+  getDailyPuzzleNumber,
+  getDailyPuzzleNumberForDate,
+  getISTDateString,
+  listPastDailyDates,
+  msUntilNextIstMidnight,
+  STARTER_LEVEL_COUNT,
+  streakNudge,
+} from './game/daily'
 import {
   applyHint,
   clearFeedback,
@@ -56,6 +67,7 @@ import {
   toggleSelect,
 } from './game/engine'
 import { countLabel } from './game/format'
+import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS } from './game/progress'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
 import { buildShareText, resultTitle } from './game/share'
@@ -65,6 +77,7 @@ import {
   loadPersist,
   markRulesSeen,
   mintGuestCard,
+  normalizeGame,
   recordDailyResult,
   recordLevelResult,
   savePersist,
@@ -72,7 +85,6 @@ import {
 } from './game/storage'
 import {
   MAX_MISTAKES,
-  PUZZLE_COUNT,
   type AppTab,
   type DifficultyGrade,
   type GameState,
@@ -81,8 +93,6 @@ import {
   type Puzzle,
 } from './game/types'
 import './index.css'
-
-type LevelFilter = 'all' | DifficultyGrade
 
 function tileClass(word: string): string {
   const tokens = word.split(' ').length
@@ -95,6 +105,16 @@ function tileClass(word: string): string {
 function starsLabel(stars: number): string {
   if (stars <= 0) return '☆☆☆'
   return `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function hintButtonLabel(freeHintsLeft: number, hintsBalance: number): string {
+  if (freeHintsLeft > 0) return 'Free Hint · 1'
+  if (hintsBalance > 0) return `Hint · ${hintsBalance}`
+  return 'Hint · 15🪙'
 }
 
 function GradePill({ grade }: { grade: DifficultyGrade }) {
@@ -115,6 +135,8 @@ function goldCardsFromKeys(keys: string[]): string[] {
 export default function App() {
   const today = getISTDateString()
   const dailyPuzzle = useMemo(() => getDailyPuzzle(), [])
+  const dailyNumber = useMemo(() => getDailyPuzzleNumber(), [])
+  const pastDailyDates = useMemo(() => listPastDailyDates(today), [today])
 
   const boot = useMemo(() => loadPersist(), [])
   const persistRef = useRef(boot)
@@ -132,9 +154,10 @@ export default function App() {
   const [tab, setTab] = useState<AppTab>('play')
   const [mode, setMode] = useState<PlayMode>('daily')
   const [levelId, setLevelId] = useState(1)
+  const [archiveDate, setArchiveDate] = useState(today)
   const [game, setGame] = useState<GameState>(() => {
     if (boot.dailyDate === today && boot.dailyGame && boot.dailyGame.puzzleId === dailyPuzzle.id) {
-      return boot.dailyGame
+      return normalizeGame(boot.dailyGame)
     }
     return createGame(dailyPuzzle, `daily-${today}`)
   })
@@ -169,12 +192,19 @@ export default function App() {
   const [countdown, setCountdown] = useState(() => formatCountdown(msUntilNextIstMidnight()))
   const [rankScope, setRankScope] = useState<LeaderboardScope>('daily')
   const [ranks, setRanks] = useState<Awaited<ReturnType<typeof fetchLeaderboard>> | null>(null)
-  const [flying, setFlying] = useState<string[]>([])
-  const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
+  const [solveHop, setSolveHop] = useState<string[]>([])
+  const [swoopTitle, setSwoopTitle] = useState<string | null>(null)
+  const [celebrating, setCelebrating] = useState(false)
+  const [authGate, setAuthGate] = useState(false)
+  const pendingLevelRef = useRef<number | null>(null)
+  const submitLockRef = useRef(false)
+  const solveTimersRef = useRef<number[]>([])
 
-  const puzzle: Puzzle = mode === 'daily' ? dailyPuzzle : getPuzzleById(levelId)
-  const puzzleNumber = mode === 'daily' ? dailyPuzzle.id : levelId
-  const dusk = mode === 'daily' || showResults
+  const puzzle: Puzzle = mode === 'daily' ? dailyPuzzle : mode === 'archive' ? getDailyPuzzleForDate(archiveDate) : getPuzzleById(levelId)
+  const puzzleNumber = mode === 'daily' ? dailyNumber : mode === 'archive' ? getDailyPuzzleNumberForDate(archiveDate) : levelId
+  const rankedDaily = mode === 'daily'
+  const shareMode = mode === 'level' ? 'level' : 'daily'
+  const dusk = mode !== 'level' || showResults
   const remainingMistakes = MAX_MISTAKES - game.mistakes
   const completedWins = Object.entries(levels)
     .filter(([, record]) => record.won)
@@ -279,15 +309,29 @@ export default function App() {
     return mintGuestCard({ ...persistRef.current, ...current }, cardCode, rarity, sourcePuzzleId)
   }
 
-  const finishIfNeeded = async (next: GameState) => {
+  const clearSolveTimers = () => {
+    for (const timer of solveTimersRef.current) window.clearTimeout(timer)
+    solveTimersRef.current = []
+    submitLockRef.current = false
+    setSolveHop([])
+    setSwoopTitle(null)
+    setCelebrating(false)
+  }
+
+  const queueSolveTimer = (fn: () => void, delay: number) => {
+    const timer = window.setTimeout(fn, delay)
+    solveTimersRef.current.push(timer)
+  }
+
+  const finishIfNeeded = async (next: GameState, options?: { deferResults?: boolean }) => {
     if (next.status === 'playing') return
     const key = `${mode}-${puzzle.id}-${today}-${next.status}`
     if (recordedRef.current === key) return
     recordedRef.current = key
 
     const won = next.status === 'won'
-    const nextStats = mode === 'daily' ? recordDailyResult(stats, today, won) : stats
-    if (mode === 'daily') setStats(nextStats)
+    const nextStats = rankedDaily ? recordDailyResult(stats, today, won) : stats
+    if (rankedDaily) setStats(nextStats)
     const score = scorePuzzle({
       mistakes: next.mistakes,
       hintsUsed: next.hintsUsed,
@@ -301,10 +345,11 @@ export default function App() {
     )
     const logItem = {
       puzzleId: puzzle.id,
-      mode: mode === 'daily' ? 'daily' : 'archive',
-      istDate: today,
+      mode: rankedDaily ? 'daily' : 'archive',
+      istDate: rankedDaily ? today : mode === 'archive' ? archiveDate : today,
       mistakes: next.mistakes,
       hintsUsed: next.hintsUsed,
+      bankedHintsUsed: next.bankedHintsUsed ?? 0,
       won,
     } as const
     setGuestLog((current) => [...current, logItem])
@@ -315,7 +360,7 @@ export default function App() {
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
-        setShareRank(mode === 'daily' ? result.dailyRank : result.allTimeRank)
+        setShareRank(rankedDaily ? result.dailyRank : result.allTimeRank)
         if (result.ranked === false) {
           setPracticeNote("Practice run — today's daily was already played on this device")
         } else {
@@ -329,7 +374,7 @@ export default function App() {
         // Keep local progress if the ledger is briefly unavailable.
       }
     } else {
-      if (mode === 'daily') {
+      if (rankedDaily) {
         void recordGuestDailyAttempt(today).catch(() => undefined)
       }
       if (won && next.mistakes === 0) setHintsBalance((value) => value + 1)
@@ -347,23 +392,22 @@ export default function App() {
       }
     }
 
+    if (options?.deferResults) return
     setShowResults(true)
-    if (won) {
-      playWin(muted)
-      if (confettiRef.current) burstConfetti(confettiRef.current)
-    }
   }
 
   const startDaily = () => {
+    clearSolveTimers()
     setLifeOfferOpen(false)
     setHeldLoss(null)
     setHintShopOpen(false)
     setMode('daily')
     setTab('play')
     const saved = persistRef.current
-    if (saved.dailyDate === today && saved.dailyGame) {
-      setGame(saved.dailyGame)
-      setShowResults(saved.dailyGame.status !== 'playing')
+    if (saved.dailyDate === today && saved.dailyGame && saved.dailyGame.puzzleId === dailyPuzzle.id) {
+      const restored = normalizeGame(saved.dailyGame)
+      setGame(restored)
+      setShowResults(restored.status !== 'playing')
     } else {
       setGame(createGame(dailyPuzzle, `daily-${today}`))
       setShowResults(false)
@@ -371,7 +415,9 @@ export default function App() {
   }
 
   const startLevel = (id: number) => {
+    if (id < 1 || id > STARTER_LEVEL_COUNT) return
     const nextPuzzle = getPuzzleById(id)
+    clearSolveTimers()
     setLifeOfferOpen(false)
     setHeldLoss(null)
     setHintShopOpen(false)
@@ -381,6 +427,44 @@ export default function App() {
     setGame(createGame(nextPuzzle, `level-${id}-${Date.now()}`))
     setShowResults(false)
     recordedRef.current = null
+  }
+
+  const startPastDaily = (istDate: string) => {
+    if (!pastDailyDates.includes(istDate)) return
+    const nextPuzzle = getDailyPuzzleForDate(istDate)
+    clearSolveTimers()
+    setLifeOfferOpen(false)
+    setHeldLoss(null)
+    setHintShopOpen(false)
+    setMode('archive')
+    setArchiveDate(istDate)
+    setLevelId(nextPuzzle.id)
+    setTab('play')
+    setGame(createGame(nextPuzzle, `archive-${istDate}`))
+    setShowResults(false)
+    recordedRef.current = null
+  }
+
+  const openGuestGate = (puzzleId: number) => {
+    pendingLevelRef.current = puzzleId
+    setShowResults(false)
+    setAuthGate(true)
+    setAuthMode('register')
+    setAuthError('')
+    setAuthOpen(true)
+  }
+
+  const launchPendingLevel = () => {
+    const id = pendingLevelRef.current
+    if (id == null) return
+    pendingLevelRef.current = null
+    setAuthGate(false)
+    if (id <= STARTER_LEVEL_COUNT) {
+      startLevel(id)
+      return
+    }
+    const pastDate = pastDailyDates.find((date) => getDailyPuzzleForDate(date).id === id)
+    if (pastDate) startPastDaily(pastDate)
   }
 
   const onFirstPointer = () => {
@@ -418,15 +502,42 @@ export default function App() {
 
   const onSubmit = () => {
     onFirstPointer()
-    const flyingWords = [...game.selected]
+    if (submitLockRef.current || celebrating) return
     const next = submitGuess(puzzle, game)
     if (next.guesses.length > game.guesses.length) {
       const last = next.guesses[next.guesses.length - 1]
       if (last.correct) {
+        const solvedTitle = next.solved[next.solved.length - 1]?.title ?? null
+        const reduced = prefersReducedMotion()
+        submitLockRef.current = true
         playSolve(muted)
-        setFlying(flyingWords)
-        window.setTimeout(() => setFlying([]), 520)
-      } else playWrong(muted)
+        if (next.status === 'won') {
+          playWin(muted)
+          if (confettiRef.current) burstConfetti(confettiRef.current)
+        }
+        setSolveHop([...game.selected])
+        queueSolveTimer(() => {
+          setSolveHop([])
+          setSwoopTitle(solvedTitle)
+          setGame(next)
+          queueSolveTimer(() => setSwoopTitle(null), reduced ? 0 : 340)
+          if (next.status === 'won') {
+            void finishIfNeeded(next, { deferResults: true })
+            setCelebrating(true)
+          } else {
+            submitLockRef.current = false
+          }
+        }, reduced ? 0 : 445)
+        if (next.status === 'won') {
+          queueSolveTimer(() => {
+            setCelebrating(false)
+            setShowResults(true)
+            submitLockRef.current = false
+          }, WIN_RESULT_DELAY_MS)
+        }
+        return
+      }
+      playWrong(muted)
     } else if (next.toast === 'Already guessed') {
       playWrong(muted)
     }
@@ -437,7 +548,7 @@ export default function App() {
         mistakes: next.mistakes,
         guessed: next.guessed,
         guesses: next.guesses,
-        selected: [],
+        selected: next.selected,
         shake: true,
         toast: next.toast,
         status: 'playing',
@@ -469,8 +580,8 @@ export default function App() {
       const result = await spendCoins({
         item: 'extra_life',
         puzzleId: puzzle.id,
-        mode: mode === 'daily' ? 'daily' : 'archive',
-        istDate: today,
+        mode: rankedDaily ? 'daily' : 'archive',
+        istDate: rankedDaily ? today : mode === 'archive' ? archiveDate : today,
       })
       setProfile(result.profile)
       setHintsBalance(result.hintsBalance)
@@ -491,19 +602,22 @@ export default function App() {
 
   const onHint = () => {
     onFirstPointer()
-    if (game.status !== 'playing' || lifeOfferOpen) return
-    if (hintsBalance <= 0) {
+    if (game.status !== 'playing' || lifeOfferOpen || submitLockRef.current) return
+    const freeLeft = game.freeHintsLeft ?? 1
+    if (freeLeft <= 0 && hintsBalance <= 0) {
       setHintShopOpen(true)
       setShopError('')
       return
     }
     setGame((current) => {
       const next = applyHint(puzzle, current)
-      if (next.hintsUsed > current.hintsUsed) {
-        playHint(muted)
-        setHintsBalance((value) => Math.max(0, value - 1))
+      if (next.hintsUsed <= current.hintsUsed) return next
+      playHint(muted)
+      if ((current.freeHintsLeft ?? 1) > 0) {
+        return { ...next, freeHintsLeft: 0 }
       }
-      return next
+      setHintsBalance((value) => Math.max(0, value - 1))
+      return { ...next, bankedHintsUsed: (current.bankedHintsUsed ?? 0) + 1 }
     })
   }
 
@@ -596,9 +710,9 @@ export default function App() {
     setGame((current) => shuffleRemaining(current))
   }
 
-  const displayStats = mode === 'daily' && game.status !== 'playing' ? recordDailyResult(stats, today, game.status === 'won') : stats
+  const displayStats = rankedDaily && game.status !== 'playing' ? recordDailyResult(stats, today, game.status === 'won') : stats
 
-  const shareRankValue = profile ? (mode === 'daily' ? (shareRank ?? profile.dailyRank) : (shareRank ?? profile.allTimeRank)) : null
+  const shareRankValue = profile ? (rankedDaily ? (shareRank ?? profile.dailyRank) : (shareRank ?? profile.allTimeRank)) : null
 
   const shareText = buildShareText({
     puzzleNumber,
@@ -615,7 +729,7 @@ export default function App() {
   const shareResult = async () => {
     try {
       const blob = await renderShareCard({
-        mode,
+        mode: shareMode,
         puzzleNumber,
         theme: puzzle.name,
         difficulty: puzzle.difficulty_grade,
@@ -678,6 +792,8 @@ export default function App() {
     setGoogleNeedsUsername(false)
     setGoogleCredential('')
     setAuthOpen(false)
+    setAuthGate(false)
+    launchPendingLevel()
   }
 
   const finishGoogle = async (credential: string, username?: string) => {
@@ -784,18 +900,44 @@ export default function App() {
         maybePromptAvatar(result.profile)
       }
       setAuthOpen(false)
+      setAuthGate(false)
+      launchPendingLevel()
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Could not sign in')
     }
   }
 
-  const nextLevelId = puzzle.id >= PUZZLE_COUNT ? 1 : puzzle.id + 1
+  const nextPlay = nextPlayTarget({
+    currentPuzzleId: puzzle.id,
+    currentMode: mode,
+    solvedIds: solvedPuzzleIds(levels),
+    today,
+  })
+  const starterPuzzles = PUZZLES.filter((item) => item.id <= STARTER_LEVEL_COUNT)
+  const starterSolved = starterPuzzles.filter((item) => levels[String(item.id)]?.completed).length
   const dismissRules = () => {
     markRulesSeen()
     setRulesOpen(false)
   }
 
-  const filteredPuzzles = PUZZLES.filter((item) => levelFilter === 'all' || item.difficulty_grade === levelFilter)
+  const goNextPuzzle = () => {
+    if (!profile) {
+      const pendingId = nextPlay.kind === 'caught-up' ? 1 : nextPlay.puzzleId
+      openGuestGate(pendingId)
+      return
+    }
+    if (nextPlay.kind === 'caught-up') {
+      setBonusToast(CAUGHT_UP_MESSAGE)
+      window.setTimeout(() => setBonusToast(''), 2200)
+      return
+    }
+    if (nextPlay.kind === 'past') {
+      startPastDaily(nextPlay.istDate)
+      return
+    }
+    startLevel(nextPlay.puzzleId)
+  }
+
   const playerName = profile ? `@${profile.username}` : '@guest'
 
   return (
@@ -873,7 +1015,7 @@ export default function App() {
             <section className="meta">
               <div className="meta-copy">
                 <div className="meta-kicker-row">
-                  <div className="meta-kicker">{mode === 'daily' ? `Goa Grid · Daily #${dailyPuzzle.id}` : `Goa Grid · Level ${levelId}`}</div>
+                  <div className="meta-kicker">{mode === 'level' ? `Goa Grid · Starter ${levelId}` : `Goa Grid · Daily #${puzzleNumber}`}</div>
                   <button className="levels-link" type="button" onClick={() => setTab('levels')}>Levels</button>
                 </div>
                 <div className="meta-title-row">
@@ -898,11 +1040,20 @@ export default function App() {
               {game.solved.length > 0 && (
                 <div className="banners">
                   {game.solved.map((category) => (
-                    <article key={category.title} className={`banner tier-${category.difficulty}`}>
+                    <article
+                      key={category.title}
+                      className={`banner tier-${category.difficulty}${swoopTitle === category.title ? ' swoop' : ''}`}
+                    >
                       <h2>{category.title}</h2>
                       <p>{category.words.join(' · ')}</p>
                     </article>
                   ))}
+                </div>
+              )}
+
+              {celebrating && (
+                <div className="win-cheer" role="status">
+                  {resultTitle(game.mistakes, true)} 🎉
                 </div>
               )}
 
@@ -915,6 +1066,7 @@ export default function App() {
                   {game.remaining.map((word) => {
                     const selected = game.selected.includes(word)
                     const hinted = game.hintWords.includes(word)
+                    const hopIndex = solveHop.indexOf(word)
                     return (
                       <button
                         key={word}
@@ -924,8 +1076,10 @@ export default function App() {
                         }}
                         type="button"
                         data-word={word}
-                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${flying.includes(word) ? ' flying' : ''}`}
+                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${hopIndex >= 0 ? ' hop' : ''}`}
+                        style={hopIndex >= 0 ? { animationDelay: `${hopIndex * 55}ms` } : undefined}
                         onClick={() => onTile(word)}
+                        disabled={solveHop.length > 0 || celebrating}
                       >
                         <span>{word}</span>
                       </button>
@@ -935,20 +1089,31 @@ export default function App() {
               )}
             </section>
 
-            <div className="actions">
-              <button className="action-btn" type="button" onClick={onShuffle}>
-                Shuffle
-              </button>
-              <button className="action-btn" type="button" onClick={() => setGame((current) => deselectAll(current))}>
-                Deselect
-              </button>
-              <button className="action-btn" type="button" onClick={onHint} disabled={game.status !== 'playing' || lifeOfferOpen}>
-                Hint · {hintsBalance}
-              </button>
-              <button className="action-btn submit" type="button" onClick={onSubmit} disabled={game.selected.length !== 4 || game.status !== 'playing' || lifeOfferOpen}>
-                Submit
-              </button>
-            </div>
+            {game.status === 'playing' ? (
+              <div className="actions">
+                <button className="action-btn" type="button" onClick={onShuffle}>
+                  Shuffle
+                </button>
+                <button className="action-btn" type="button" onClick={() => setGame((current) => deselectAll(current))}>
+                  Deselect
+                </button>
+                <button className="action-btn" type="button" onClick={onHint} disabled={lifeOfferOpen || celebrating || solveHop.length > 0}>
+                  {hintButtonLabel(game.freeHintsLeft ?? 1, hintsBalance)}
+                </button>
+                <button className="action-btn submit" type="button" onClick={onSubmit} disabled={game.selected.length !== 4 || lifeOfferOpen || celebrating || solveHop.length > 0}>
+                  Submit
+                </button>
+              </div>
+            ) : (
+              <div className="actions post-game">
+                <button className="post-view-btn" type="button" onClick={() => setShowResults(true)}>
+                  View Result
+                </button>
+                <button className="post-next-btn" type="button" onClick={goNextPuzzle}>
+                  {nextPlay.kind === 'caught-up' && profile ? 'Next Daily at midnight IST' : profile ? 'Next Puzzle →' : 'Sign in free for Next Puzzle →'}
+                </button>
+              </div>
+            )}
           </>
         )}
 
@@ -956,19 +1121,7 @@ export default function App() {
           <section className="panel">
             <div className="panel-head">
               <h2>Levels</h2>
-              <span className="solved-count">{solvedCount} / {PUZZLE_COUNT} Solved</span>
-            </div>
-            <div className="grade-filters">
-              {([
-                ['all', `All (${PUZZLE_COUNT})`],
-                ['Easy', 'Easy (1–120)'],
-                ['Moderate', 'Moderate (121–250)'],
-                ['Difficult', 'Difficult (251–360)'],
-              ] as const).map(([id, label]) => (
-                <button key={id} className={levelFilter === id ? 'active' : ''} type="button" onClick={() => setLevelFilter(id)}>
-                  {label}
-                </button>
-              ))}
+              <span className="solved-count">{starterSolved} / {STARTER_LEVEL_COUNT} Starter</span>
             </div>
             <div className="stats-row">
               <div className="stat"><b>{stats.streak}</b><span>Streak</span></div>
@@ -976,25 +1129,89 @@ export default function App() {
               <div className="stat"><b>{winPercent(stats)}%</b><span>Win</span></div>
               <div className="stat"><b>{totalScore}</b><span>Score</span></div>
             </div>
-            <div className="level-list">
-              {filteredPuzzles.map((item) => {
-                const record = levels[String(item.id)]
-                return (
-                  <button key={item.id} className="level-card" type="button" onClick={() => startLevel(item.id)}>
-                    <div>
-                      <strong>
-                        {record?.completed ? '✓ ' : ''}
-                        {item.id}. {item.name}
-                      </strong>
-                      <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : 'Ready to play'}</span>
-                    </div>
-                    <div className="level-side">
-                      <GradePill grade={item.difficulty_grade} />
-                      <div className="badge">{record ? starsLabel(record.stars) : '☆☆☆'}</div>
-                    </div>
-                  </button>
-                )
-              })}
+
+            <div className="levels-section">
+              <h3>Today&apos;s Daily</h3>
+              <button className="level-card daily-card" type="button" onClick={startDaily}>
+                <div>
+                  <strong>Daily #{dailyNumber}. {dailyPuzzle.name}</strong>
+                  <span>Play today&apos;s board</span>
+                </div>
+                <div className="level-side">
+                  <span className="ranked-badge">Counts for Daily Leaderboard & Streak</span>
+                  <GradePill grade={dailyPuzzle.difficulty_grade} />
+                </div>
+              </button>
+            </div>
+
+            {pastDailyDates.length > 0 && (
+              <div className="levels-section">
+                <h3>Past Dailies</h3>
+                <div className="level-list">
+                  {[...pastDailyDates].reverse().map((date) => {
+                    const item = getDailyPuzzleForDate(date)
+                    const number = getDailyPuzzleNumberForDate(date)
+                    const record = levels[String(item.id)]
+                    return (
+                      <button
+                        key={date}
+                        className="level-card"
+                        type="button"
+                        onClick={() => {
+                          if (!profile) {
+                            openGuestGate(item.id)
+                            return
+                          }
+                          startPastDaily(date)
+                        }}
+                      >
+                        <div>
+                          <strong>{record?.completed ? '✓ ' : ''}Daily #{number}. {item.name}</strong>
+                          <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : date}</span>
+                        </div>
+                        <div className="level-side">
+                          <GradePill grade={item.difficulty_grade} />
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="levels-section">
+              <h3>Starter Pack (30 Levels)</h3>
+              <div className="level-list">
+                {starterPuzzles.map((item) => {
+                  const record = levels[String(item.id)]
+                  return (
+                    <button
+                      key={item.id}
+                      className="level-card"
+                      type="button"
+                      onClick={() => {
+                        if (!profile) {
+                          openGuestGate(item.id)
+                          return
+                        }
+                        startLevel(item.id)
+                      }}
+                    >
+                      <div>
+                        <strong>
+                          {record?.completed ? '✓ ' : ''}
+                          {item.id}. {item.name}
+                        </strong>
+                        <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : 'Ready to play'}</span>
+                      </div>
+                      <div className="level-side">
+                        <GradePill grade={item.difficulty_grade} />
+                        <div className="badge">{record ? starsLabel(record.stars) : '☆☆☆'}</div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </section>
         )}
@@ -1207,7 +1424,7 @@ export default function App() {
               <p>{dailyPuzzle.name}</p>
               <div className="game-card-meta">
                 <GradePill grade={dailyPuzzle.difficulty_grade} />
-                <span>{solvedCount} / {PUZZLE_COUNT}</span>
+                <span>{starterSolved} / {STARTER_LEVEL_COUNT}</span>
               </div>
               <button className="primary-btn" type="button" onClick={startDaily}>
                 Play Now
@@ -1311,7 +1528,8 @@ export default function App() {
                 <ul>
                   <li>Shuffle rearranges the remaining tiles.</li>
                   <li>Deselect clears your current picks.</li>
-                  <li>Hint starts at 3. The first hint names the easiest unsolved group. The next hint highlights 2 tiles from that group. A perfect win adds 1 hint.</li>
+                  <li>Every puzzle includes 1 free hint (resets each puzzle). Extra hints cost 15 coins — earn coins by winning puzzles or inviting friends (+50 coins each).</li>
+                  <li>The first hint names the easiest unsolved group. The next hint highlights 2 tiles from that group.</li>
                 </ul>
               </section>
               <section>
@@ -1324,8 +1542,8 @@ export default function App() {
               <section>
                 <h3>Levels & Ranks</h3>
                 <ul>
-                  <li>Play one Daily puzzle each IST day. It cycles through all 360 boards.</li>
-                  <li>Levels has 360 puzzles: Easy 1–120, Moderate 121–250, Difficult 251–360.</li>
+                  <li>Today’s Daily is the only puzzle that counts for Today’s Board and your streak. It unlocks at midnight IST.</li>
+                  <li>30 Starter Levels are playable anytime after you sign in. The other 330 puzzles are Daily boards, one per day, with past dailies in the archive.</li>
                   <li>Win the Daily on consecutive days to grow your streak. A miss or loss resets it.</li>
                   <li>Sign in to appear on Daily and All-Time Ranks.</li>
                 </ul>
@@ -1381,6 +1599,8 @@ export default function App() {
           className="overlay"
           onClick={() => {
             setAuthOpen(false)
+            setAuthGate(false)
+            pendingLevelRef.current = null
             setGoogleNeedsUsername(false)
             setGoogleCredential('')
           }}
@@ -1422,8 +1642,13 @@ export default function App() {
               </>
             ) : (
               <>
-                <h2>{authMode === 'register' ? 'Create account' : 'Welcome back'}</h2>
-                <p>Save your streak, score, and solved boards. Guests can still play today’s puzzle.</p>
+                {authGate && (
+                  <p className="auth-gate-banner">
+                    Loved that? Sign in free to unlock 30 Starter Levels, save your streak & join Today&apos;s Board.
+                  </p>
+                )}
+                <h2>{authMode === 'register' ? 'Sign In / Create Account' : 'Welcome back'}</h2>
+                <p>{authGate ? 'One tap with Google, or a quick username, and the next puzzle starts right away.' : 'Save your streak, score, and solved boards. Guests can still play today’s puzzle.'}</p>
                 {googleClientId && (
                   <>
                     <button
@@ -1526,16 +1751,39 @@ export default function App() {
         <div className="overlay" onClick={() => setHintShopOpen(false)}>
           <div className="modal" onClick={(event) => event.stopPropagation()}>
             <h2>Need another hint?</h2>
-            <p>Free hints are used up. Buy +1 Hint to keep going.</p>
+            {profile && profile.coins >= EXTRA_HINT_COST ? (
+              <p>This puzzle’s free hint is used. Buy +1 Hint to keep going.</p>
+            ) : (
+              <p>Need more hints? Invite a friend for +50 coins (3 extra hints)!</p>
+            )}
             {shopError && <p className="auth-error">{shopError}</p>}
             <div className="modal-actions">
-              {profile ? (
+              {profile && profile.coins >= EXTRA_HINT_COST ? (
                 <button className="primary-btn" type="button" onClick={() => void buyExtraHint()}>
                   Buy +1 Hint ({EXTRA_HINT_COST} Coins)
                 </button>
+              ) : profile ? (
+                <button
+                  className="primary-btn"
+                  type="button"
+                  onClick={() => {
+                    setHintShopOpen(false)
+                    setTab('invite')
+                  }}
+                >
+                  Invite a friend
+                </button>
               ) : (
-                <button className="primary-btn" type="button" onClick={() => { setAuthMode('register'); setAuthOpen(true) }}>
-                  Sign in (+30 Free Coins)
+                <button
+                  className="primary-btn"
+                  type="button"
+                  onClick={() => {
+                    setHintShopOpen(false)
+                    setAuthMode('register')
+                    setAuthOpen(true)
+                  }}
+                >
+                  Sign in free
                 </button>
               )}
               <button className="ghost-btn" type="button" onClick={() => setHintShopOpen(false)}>
@@ -1547,7 +1795,7 @@ export default function App() {
       )}
 
       {showResults && game.status !== 'playing' && !lifeOfferOpen && (
-        <div className="overlay">
+        <div className="overlay result-enter">
           <div className="modal result-modal">
             <div className="result-head">
               <h2>{resultTitle(game.mistakes, game.status === 'won')}</h2>
@@ -1559,7 +1807,7 @@ export default function App() {
             {practiceNote && <p className="practice-note">{practiceNote}</p>}
             <ResultShareCard
               puzzleNumber={puzzleNumber}
-              mode={mode}
+              mode={shareMode}
               username={profile?.username}
               avatarId={profile?.avatarId}
               guesses={game.guesses}
@@ -1567,7 +1815,7 @@ export default function App() {
               streak={displayStats.streak}
               mistakes={game.mistakes}
             />
-            {mode === 'daily' && (
+            {rankedDaily && (
               <div className="countdown-pill" aria-live="polite">
                 Next Daily in {countdown} (IST)
               </div>
@@ -1588,8 +1836,8 @@ export default function App() {
                 Invite a friend (+50 coins each)
               </button>
               <div className="result-cta-row">
-                <button className="result-next-btn" type="button" onClick={() => startLevel(nextLevelId)}>
-                  Next Puzzle →
+                <button className="result-next-btn" type="button" onClick={goNextPuzzle}>
+                  {nextPlay.kind === 'caught-up' && profile ? 'Next Daily at midnight IST' : profile ? 'Next Puzzle →' : 'Sign in free for Next Puzzle →'}
                 </button>
                 <button className="result-board-btn" type="button" onClick={() => setShowResults(false)}>
                   See the board

@@ -18,7 +18,7 @@ describe('IST daily puzzle selection', () => {
     const utcEvening = new Date('2026-12-18T20:00:00.000Z')
     expect(getISTDateString(utcEvening)).toBe('2026-12-19')
     expect(getDailyPuzzleNumber(utcEvening)).toBe(1)
-    expect(getDailyPuzzle(utcEvening).id).toBe(1)
+    expect(getDailyPuzzle(utcEvening).id).toBe(31)
   })
 
   it('is deterministic for a given IST date and advances by puzzle number', () => {
@@ -29,16 +29,16 @@ describe('IST daily puzzle selection', () => {
 
     expect(getISTDateString(dayOne)).toBe(DAILY_EPOCH_IST)
     expect(getDailyPuzzleNumber(dayOne)).toBe(1)
-    expect(getDailyPuzzle(dayOne).id).toBe(getPuzzleById(1).id)
+    expect(getDailyPuzzle(dayOne).id).toBe(getPuzzleById(31).id)
 
     expect(getDailyPuzzleNumber(dayTwo)).toBe(2)
-    expect(getDailyPuzzle(dayTwo).id).toBe(2)
+    expect(getDailyPuzzle(dayTwo).id).toBe(32)
 
     expect(getDailyPuzzleNumber(dayThirtySeven)).toBe(37)
-    expect(getDailyPuzzle(dayThirtySeven).id).toBe(37)
+    expect(getDailyPuzzle(dayThirtySeven).id).toBe(67)
 
     expect(getDailyPuzzleNumber(dayThreeSixtyOne)).toBe(361)
-    expect(getDailyPuzzle(dayThreeSixtyOne).id).toBe(1)
+    expect(getDailyPuzzle(dayThreeSixtyOne).id).toBe(61)
   })
 
   it('counts down to the next IST midnight and formats streak nudges', () => {

@@ -2,7 +2,7 @@ export type Difficulty = 1 | 2 | 3 | 4
 
 export type GameStatus = 'playing' | 'won' | 'lost'
 
-export type PlayMode = 'daily' | 'level'
+export type PlayMode = 'daily' | 'level' | 'archive'
 
 export type CardRarity = 'common' | 'holo' | 'gold'
 
@@ -48,6 +48,8 @@ export interface GameState {
   hintTitle: string | null
   hintWords: string[]
   hintsUsed: number
+  freeHintsLeft: number
+  bankedHintsUsed: number
   status: GameStatus
   guesses: GuessRow[]
   shake: boolean
@@ -87,6 +89,7 @@ export interface GuestCompletion {
   istDate: string
   mistakes: number
   hintsUsed: number
+  bankedHintsUsed?: number
   won: boolean
 }
 

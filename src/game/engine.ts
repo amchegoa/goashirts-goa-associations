@@ -41,6 +41,8 @@ export function createGame(puzzle: Puzzle, seedKey = `puzzle-${puzzle.id}`): Gam
     hintTitle: null,
     hintWords: [],
     hintsUsed: 0,
+    freeHintsLeft: 1,
+    bankedHintsUsed: 0,
     status: 'playing',
     guesses: [],
     shake: false,
@@ -222,7 +224,7 @@ export function submitGuess(puzzle: Puzzle, state: GameState): GameState {
     guessed: [...state.guessed, key],
     guesses: [...state.guesses, asGuessRow(puzzle, selected, false)],
     shake: true,
-    toast: oneAway ? 'One away!' : 'Not quite',
+    toast: oneAway ? 'One away!' : 'Not quite — try again',
     status: lost ? 'lost' : 'playing',
   }
 
