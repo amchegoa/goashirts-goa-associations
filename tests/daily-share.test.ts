@@ -75,7 +75,7 @@ describe('share text and results copy', () => {
     })
     expect(text).toBe(
       [
-        'Goa Grid #1 (Welcome to Goa) — Perfect Solve! 🏆',
+        'Goa Connect #1 (Welcome to Goa) — Perfect Solve! 🏆',
         '🟨🟨🟨🟨',
         '🟩🟩🟩🟩',
         '🟧🟧🟧🟧',
@@ -96,7 +96,7 @@ describe('share text and results copy', () => {
       mistakes: 1,
       score: 510,
     })
-    expect(text).toContain('Goa Grid #2 (Goan Kitchen) — Solved! 🔥')
+    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — Solved! 🔥')
     expect(text).toContain('Score: 510 · Streak: 3 · Groups: 4/4')
     expect(text).toContain('https://play.goashirts.com')
     expect(text).not.toContain('Goa Associations')
@@ -128,7 +128,7 @@ describe('share text and results copy', () => {
       mistakes: 4,
       score: 40,
     })
-    expect(text).toContain('Goa Grid #2 (Goan Kitchen) — 2/4 Groups! This one got me 😅')
+    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — 2/4 Groups! This one got me 😅')
     expect(text).toContain('https://play.goashirts.com')
     expect(text).not.toContain('Solved')
     expect(text).not.toContain('Goa Associations')

@@ -309,12 +309,35 @@ export default function App() {
       const glideIndex = glideWordsRef.current.indexOf(word)
       moving.push({ node, dx, dy, delay: glideIndex >= 0 ? glideIndex * GLIDE_STAGGER_MS : 0 })
     }
+    // Web Animations API: iOS Safari can collapse the CSS-transition FLIP into a single paint frame,
+    // while el.animate() runs the glide on the compositor reliably.
+    const animations: Animation[] = []
     for (const item of moving) {
-      item.node.style.transition = 'none'
-      item.node.style.transform = `translate3d(${item.dx}px, ${item.dy}px, 0)`
+      const el = item.node
+      if (typeof el.animate === 'function') {
+        el.style.transition = ''
+        el.style.transform = ''
+        const animation = el.animate(
+          [
+            { transform: `translate3d(${item.dx}px, ${item.dy}px, 0)` },
+            { transform: 'translate3d(0, 0, 0)' },
+          ],
+          {
+            duration: GLIDE_MS,
+            delay: item.delay,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards',
+          },
+        )
+        animations.push(animation)
+      } else {
+        el.style.transition = 'none'
+        el.style.transform = `translate3d(${item.dx}px, ${item.dy}px, 0)`
+      }
     }
-    if (moving[0]) void moving[0].node.offsetWidth
-    for (const item of moving) {
+    const fallback = moving.filter((item) => typeof item.node.animate !== 'function')
+    if (fallback[0]) void fallback[0].node.offsetWidth
+    for (const item of fallback) {
       item.node.style.transition = `transform ${GLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}ms`
       item.node.style.transform = 'translate3d(0, 0, 0)'
     }
@@ -327,7 +350,16 @@ export default function App() {
         item.node.style.transform = ''
       }
     }, settleMs)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      for (const animation of animations) {
+        try {
+          animation.cancel()
+        } catch {
+          // Ignore already-finished animations.
+        }
+      }
+    }
   }, [game.remaining])
 
   const mintLocal = (
@@ -718,7 +750,9 @@ export default function App() {
     const current = requireInviteProfile()
     if (!current) return
     try {
-      await navigator.clipboard.writeText(inviteUrl(current.username))
+      await navigator.clipboard.writeText(
+        `Play Goa Connect with me — Group 16 Goan words into 4 hidden connections · New puzzle daily. We both get +50 coins 👉 ${inviteUrl(current.username)}`,
+      )
       setInviteCopied(true)
       window.setTimeout(() => setInviteCopied(false), 1400)
     } catch {
@@ -730,7 +764,7 @@ export default function App() {
     const current = requireInviteProfile()
     if (!current) return
     const url = inviteUrl(current.username)
-    const text = `Play Goa Grid with me — we both get +50 coins 👉 ${url}`
+    const text = `Play Goa Connect with me — Group 16 Goan words into 4 hidden connections · New puzzle daily. We both get +50 coins 👉 ${url}`
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
   }
 
@@ -811,7 +845,7 @@ export default function App() {
         avatarId: profile?.avatarId,
         rank: shareRankValue,
       })
-      const file = new File([blob], 'goashirts-goa-grid.png', { type: 'image/png' })
+      const file = new File([blob], 'goashirts-goa-connect.png', { type: 'image/png' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text: shareText })
         return
@@ -1024,7 +1058,7 @@ export default function App() {
               </a>
               <span className="header-game">
                 <img src="/logos/goa-grid.png?v=1" alt="" />
-                <span>Goa Grid</span>
+                <span>Goa Connect</span>
               </span>
             </div>
             <div className="header-actions">
@@ -1084,7 +1118,7 @@ export default function App() {
             <section className="meta">
               <div className="meta-copy">
                 <div className="meta-kicker-row">
-                  <div className="meta-kicker">{mode === 'level' ? `Goa Grid · Starter ${levelId}` : `Goa Grid · Daily #${puzzleNumber}`}</div>
+                  <div className="meta-kicker">{mode === 'level' ? `Goa Connect · Starter ${levelId}` : `Goa Connect · Daily #${puzzleNumber}`}</div>
                   <button className="levels-link" type="button" onClick={() => setTab('levels')}>Levels</button>
                 </div>
                 <div className="meta-title-row">
@@ -1489,9 +1523,10 @@ export default function App() {
                 <img className="game-logo" src="/logos/goa-grid.png?v=1" alt="" />
                 <div>
                   <div className="game-card-kicker">Play Now</div>
-                  <h3>Goa Grid</h3>
+                  <h3>Goa Connect</h3>
                 </div>
               </div>
+              <p className="game-card-sub">Group 16 Goan words into 4 hidden connections</p>
               <p>{dailyPuzzle.name}</p>
               <div className="game-card-meta">
                 <GradePill grade={dailyPuzzle.difficulty_grade} />
@@ -1564,7 +1599,7 @@ export default function App() {
               </button>
             </div>
             <div className="rules-body">
-              <p className="rules-lead">Goa Grid from goashirts</p>
+              <p className="rules-lead">Goa Connect from goashirts</p>
               <section>
                 <h3>Goal</h3>
                 <ul>
@@ -1680,7 +1715,7 @@ export default function App() {
             {googleNeedsUsername ? (
               <>
                 <h2>Pick your @username & avatar</h2>
-                <p>Finish creating your verified Google account for Goa Grid. Use 3–14 lowercase characters (a-z, 0-9, _).</p>
+                <p>Finish creating your verified Google account for Goa Connect. Use 3–14 lowercase characters (a-z, 0-9, _).</p>
                 <div className="auth-form">
                   <input
                     placeholder="@username · 3–14"

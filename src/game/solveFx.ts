@@ -1,6 +1,6 @@
 export const POP_MS = 140
 export const POP_STAGGER_MS = 30
-export const GLIDE_MS = 320
+export const GLIDE_MS = 380
 export const GLIDE_STAGGER_MS = 25
 export const BANNER_MERGE_MS = 200
 export const FINAL_WAVE_MS = 150

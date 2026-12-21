@@ -26,7 +26,7 @@ export function buildShareText(options: {
   username?: string | null
   rank?: number | null
 }): string {
-  const label = `Goa Grid #${options.puzzleNumber} (${options.theme})`
+  const label = `Goa Connect #${options.puzzleNumber} (${options.theme})`
   const grid = formatGuessGrid(options.guesses)
   const found = groupsFound(options.guesses)
   const url = inviteUrl(options.username)

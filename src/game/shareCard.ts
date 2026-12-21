@@ -96,7 +96,7 @@ function paintHeader(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   ctx.fillText('goashirts', 168, 82)
 
   const label =
-    options.mode === 'daily' ? `GOA GRID · DAILY #${options.puzzleNumber}` : `GOA GRID · LEVEL #${options.puzzleNumber}`
+    options.mode === 'daily' ? `GOA CONNECT · DAILY #${options.puzzleNumber}` : `GOA CONNECT · LEVEL #${options.puzzleNumber}`
   ctx.textAlign = 'right'
   ctx.fillStyle = '#F8FAFC'
   ctx.font = '800 26px "Plus Jakarta Sans", sans-serif'
