@@ -68,17 +68,7 @@ import {
 } from './game/engine'
 import { countLabel } from './game/format'
 import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS } from './game/progress'
-import {
-  FINAL_WAVE_MS,
-  GLIDE_MS,
-  GLIDE_STAGGER_MS,
-  glideWindowMs,
-  POP_MS,
-  POP_STAGGER_MS,
-  remainingAfterSolve,
-  reorderForSolve,
-  solveLandingOrder,
-} from './game/solveFx'
+import { GLIDE_MS, GLIDE_STAGGER_MS, glideWindowMs, remainingAfterSolve } from './game/solveFx'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
 import { buildShareText, resultSubtext, resultTitle } from './game/share'
@@ -307,7 +297,8 @@ export default function App() {
       const dy = prev.top - rect.top
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue
       const glideIndex = glideWordsRef.current.indexOf(word)
-      moving.push({ node, dx, dy, delay: glideIndex >= 0 ? glideIndex * GLIDE_STAGGER_MS : 0 })
+      // Tight column stagger (0/15/30/45ms) keeps the glide snappy instead of a long cascade.
+      moving.push({ node, dx, dy, delay: glideIndex >= 0 ? (glideIndex % 4) * GLIDE_STAGGER_MS : 0 })
     }
     // Web Animations API: iOS Safari can collapse the CSS-transition FLIP into a single paint frame,
     // while el.animate() runs the glide on the compositor reliably.
@@ -326,7 +317,7 @@ export default function App() {
             duration: GLIDE_MS,
             delay: item.delay,
             easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            fill: 'backwards',
+            fill: 'both',
           },
         )
         animations.push(animation)
@@ -573,29 +564,41 @@ export default function App() {
       if (last.correct) {
         const solvedTitle = next.solved[next.solved.length - 1]?.title ?? null
         const reduced = prefersReducedMotion()
-        const landing = solveLandingOrder(game.remaining, game.selected)
-        const finalRow = game.remaining.length === 4
         submitLockRef.current = true
         unlockAudio()
         playSolve(muted, game.solved.length + 1)
-        setSolveHop(landing)
-
         const commitSolved = () => {
           for (const word of game.remaining) {
             const node = tileRefs.current.get(word)
             if (!node) continue
+            node.getAnimations?.().forEach((animation) => animation.cancel())
             node.style.transition = ''
             node.style.transform = ''
           }
+          // Start straight from the tiles' on-screen positions: no pop / gather pre-phase,
+          // so the banner and the remaining tiles move in the same frame as Submit.
+          prevRects.current = reduced
+            ? new Map()
+            : new Map(
+                game.remaining.flatMap((word) => {
+                  const node = tileRefs.current.get(word)
+                  return node ? [[word, node.getBoundingClientRect()] as const] : []
+                }),
+              )
+          const survivors = remainingAfterSolve(game.remaining, game.selected)
+          glideWordsRef.current = survivors
           setSolveHop([])
-          setGliding([])
-          glideWordsRef.current = []
+          setGliding(reduced ? [] : survivors)
           setSwoopTitle(solvedTitle)
           setGame((current) => ({
             ...next,
             remaining: remainingAfterSolve(current.remaining, game.selected),
           }))
-          queueSolveTimer(() => setSwoopTitle(null), reduced ? 0 : 220)
+          queueSolveTimer(() => {
+            setSwoopTitle(null)
+            setGliding([])
+            glideWordsRef.current = []
+          }, reduced ? 0 : glideWindowMs(false) + 40)
           if (next.status === 'won') {
             playWin(muted)
             if (confettiRef.current) burstConfetti(confettiRef.current)
@@ -607,35 +610,13 @@ export default function App() {
               submitLockRef.current = false
             }, WIN_RESULT_DELAY_MS)
           } else {
-            submitLockRef.current = false
+            queueSolveTimer(() => {
+              submitLockRef.current = false
+            }, reduced ? 0 : glideWindowMs(false))
           }
         }
 
-        if (reduced) {
-          commitSolved()
-          return
-        }
-
-        queueSolveTimer(() => {
-          if (finalRow) {
-            commitSolved()
-            return
-          }
-          prevRects.current = new Map(
-            game.remaining.flatMap((word) => {
-              const node = tileRefs.current.get(word)
-              return node ? [[word, node.getBoundingClientRect()] as const] : []
-            }),
-          )
-          glideWordsRef.current = landing
-          setSolveHop([])
-          setGliding(landing)
-          setGame((current) => ({
-            ...current,
-            remaining: reorderForSolve(current.remaining, current.selected),
-          }))
-          queueSolveTimer(commitSolved, glideWindowMs(false))
-        }, finalRow ? FINAL_WAVE_MS : POP_MS)
+        commitSolved()
         return
       }
       playWrong(muted)
@@ -1136,6 +1117,13 @@ export default function App() {
               </div>
             </section>
 
+            <div className="board-shell">
+            <div className="toast-layer" aria-live="polite">
+              {game.toast && <div className="toast" key={game.toast}>{game.toast}</div>}
+              {copied && <div className="toast">Copied!</div>}
+              {inviteCopied && <div className="toast">Invite link copied!</div>}
+              {bonusToast && <div className="toast">{bonusToast}</div>}
+            </div>
             <section className="board">
               {(game.status === 'playing' || celebrating) && (
                 <p className="board-prompt">Group 4 connected Goa words</p>
@@ -1162,16 +1150,12 @@ export default function App() {
 
               {game.hintTitle && game.status === 'playing' && <div className="hint-strip">Hint: {game.hintTitle}</div>}
 
-              {game.toast === 'One away!' && <div className="one-away">One away!</div>}
-
               {game.remaining.length > 0 && (
                 <div className={`grid${game.shake ? ' shake' : ''}`} data-rows={Math.ceil(game.remaining.length / 4)}>
                   {game.remaining.map((word) => {
                     const selected = game.selected.includes(word)
                     const hinted = game.hintWords.includes(word)
-                    const hopIndex = solveHop.indexOf(word)
                     const glidingTile = gliding.includes(word)
-                    const finalWave = solveHop.length === 4 && game.remaining.length === 4
                     return (
                       <button
                         key={word}
@@ -1181,8 +1165,7 @@ export default function App() {
                         }}
                         type="button"
                         data-word={word}
-                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${hopIndex >= 0 ? (finalWave ? ' wave' : ' pop') : ''}${glidingTile ? ' gliding' : ''}`}
-                        style={hopIndex >= 0 ? { animationDelay: `${hopIndex * (finalWave ? 30 : POP_STAGGER_MS)}ms` } : undefined}
+                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${glidingTile ? ' gliding' : ''}`}
                         onClick={() => onTile(word)}
                         disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}
                       >
@@ -1219,6 +1202,7 @@ export default function App() {
                 </button>
               </div>
             )}
+            </div>
           </>
         )}
 
@@ -1583,10 +1567,13 @@ export default function App() {
           ))}
         </nav>
 
-        {game.toast && game.toast !== 'One away!' && <div className="toast">{game.toast}</div>}
-        {copied && <div className="toast">Copied!</div>}
-        {inviteCopied && <div className="toast">Invite link copied!</div>}
-        {bonusToast && <div className="toast">{bonusToast}</div>}
+        {tab !== 'play' && (
+          <div className="toast-layer toast-layer-app" aria-live="polite">
+            {copied && <div className="toast">Copied!</div>}
+            {inviteCopied && <div className="toast">Invite link copied!</div>}
+            {bonusToast && <div className="toast">{bonusToast}</div>}
+          </div>
+        )}
       </main>
 
       {rulesOpen && (

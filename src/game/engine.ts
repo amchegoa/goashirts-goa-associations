@@ -204,7 +204,8 @@ export function submitGuess(puzzle: Puzzle, state: GameState): GameState {
       hintTitle: hintStillValid ? state.hintTitle : null,
       hintWords: hintStillValid ? state.hintWords.filter((word) => remaining.includes(word)) : [],
       shake: false,
-      toast: won ? null : first.title,
+      // No toast on solve: the solved banner on the board already shows the category.
+      toast: null,
     }
   }
 
