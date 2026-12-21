@@ -81,7 +81,7 @@ import {
 } from './game/solveFx'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
-import { buildShareText, resultTitle } from './game/share'
+import { buildShareText, resultSubtext, resultTitle } from './game/share'
 import { renderShareCard } from './game/shareCard'
 import {
   hasSeenRules,
@@ -1909,7 +1909,7 @@ export default function App() {
                 ✕
               </button>
             </div>
-            {game.status === 'won' && game.mistakes === 0 && <div className="star-badge">★★★ Perfect board</div>}
+            <p className="result-subtext">{resultSubtext(game.mistakes, game.status === 'won')}</p>
             {practiceNote && <p className="practice-note">{practiceNote}</p>}
             <ResultShareCard
               puzzleNumber={puzzleNumber}

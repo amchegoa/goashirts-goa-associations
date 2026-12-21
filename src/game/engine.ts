@@ -235,7 +235,7 @@ export function submitGuess(puzzle: Puzzle, state: GameState): GameState {
     remaining: [],
     solved: revealRemaining(puzzle, next),
     hintWords: [],
-    toast: 'The tide turned…',
+    toast: 'Tough Board',
   }
 }
 

@@ -37,14 +37,14 @@ export function buildShareText(options: {
 
   if (!options.won) {
     return [
-      `${label} — ${found}/4 Groups! This one got me 😅`,
+      `${label} — ${resultTitle(options.mistakes, false)}`,
       grid,
       stats,
       `Can you crack today’s Goa word puzzle? 👉 ${url}`,
     ].join('\n')
   }
 
-  const result = options.mistakes === 0 ? 'Perfect Solve! 🏆' : 'Solved! 🔥'
+  const result = resultTitle(options.mistakes, true)
   return [
     `${label} — ${result}`,
     grid,
@@ -54,10 +54,17 @@ export function buildShareText(options: {
 }
 
 export function resultTitle(mistakes: number, won: boolean): string {
-  if (!won) return 'The tide turned…'
-  if (mistakes === 0) return 'Proper Susegad!'
-  if (mistakes === 1) return 'Pure Patrao!'
-  if (mistakes === 2) return 'Shack Smart!'
-  if (mistakes === 3) return 'Almost Amche!'
-  return 'Just in time, re!'
+  if (!won) return 'Tough Board'
+  if (mistakes === 0) return 'Flawless'
+  if (mistakes === 1) return 'Sharp'
+  if (mistakes === 2) return 'Solid'
+  return 'Clutch!'
+}
+
+export function resultSubtext(mistakes: number, won: boolean): string {
+  if (!won) return 'Run it back on the next one'
+  if (mistakes === 0) return 'Zero mistakes'
+  if (mistakes === 1) return 'Almost untouched'
+  if (mistakes === 2) return 'Clean finish'
+  return 'Saved on the last life'
 }

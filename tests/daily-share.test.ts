@@ -9,7 +9,7 @@ import {
   streakNudge,
 } from '../src/game/daily'
 import { getPuzzleById } from '../src/game/puzzles'
-import { buildShareText, formatGuessGrid, resultTitle } from '../src/game/share'
+import { buildShareText, formatGuessGrid, resultSubtext, resultTitle } from '../src/game/share'
 import { recordDailyResult, EMPTY_STATS } from '../src/game/storage'
 import type { GuessRow } from '../src/game/types'
 
@@ -75,7 +75,7 @@ describe('share text and results copy', () => {
     })
     expect(text).toBe(
       [
-        'Goa Connect #1 (Welcome to Goa) — Perfect Solve! 🏆',
+        'Goa Connect #1 (Welcome to Goa) — Flawless',
         '🟨🟨🟨🟨',
         '🟩🟩🟩🟩',
         '🟧🟧🟧🟧',
@@ -96,7 +96,7 @@ describe('share text and results copy', () => {
       mistakes: 1,
       score: 510,
     })
-    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — Solved! 🔥')
+    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — Sharp')
     expect(text).toContain('Score: 510 · Streak: 3 · Groups: 4/4')
     expect(text).toContain('https://play.goashirts.com')
     expect(text).not.toContain('Goa Associations')
@@ -128,17 +128,27 @@ describe('share text and results copy', () => {
       mistakes: 4,
       score: 40,
     })
-    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — 2/4 Groups! This one got me 😅')
+    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — Tough Board')
     expect(text).toContain('https://play.goashirts.com')
     expect(text).not.toContain('Solved')
     expect(text).not.toContain('Goa Associations')
     expect(text).not.toContain('https://goashirts.com')
   })
 
-  it('picks result titles from mistakes', () => {
-    expect(resultTitle(0, true)).toBe('Proper Susegad!')
-    expect(resultTitle(1, true)).toBe('Pure Patrao!')
-    expect(resultTitle(2, false)).toBe('The tide turned…')
+  it('picks the approved hype ladder titles from mistakes', () => {
+    expect(resultTitle(0, true)).toBe('Flawless')
+    expect(resultTitle(1, true)).toBe('Sharp')
+    expect(resultTitle(2, true)).toBe('Solid')
+    expect(resultTitle(3, true)).toBe('Clutch!')
+    expect(resultTitle(4, false)).toBe('Tough Board')
+  })
+
+  it('picks the approved hype ladder subtexts from mistakes', () => {
+    expect(resultSubtext(0, true)).toBe('Zero mistakes')
+    expect(resultSubtext(1, true)).toBe('Almost untouched')
+    expect(resultSubtext(2, true)).toBe('Clean finish')
+    expect(resultSubtext(3, true)).toBe('Saved on the last life')
+    expect(resultSubtext(4, false)).toBe('Run it back on the next one')
   })
 })
 

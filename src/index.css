@@ -1777,15 +1777,12 @@ button { cursor: pointer; }
 
 .game-card .primary-btn { width: 100%; min-height: 44px; }
 
-.star-badge {
-  display: inline-flex;
-  margin: 4px 0 8px;
-  border-radius: var(--radius-pill);
-  padding: 4px 10px;
-  background: #4F46E5;
-  color: #FFFFFF;
-  font-weight: 800;
-  font-size: 12px;
+.result-subtext {
+  margin: 0 0 10px;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  opacity: 0.72;
 }
 
 .result-streak {

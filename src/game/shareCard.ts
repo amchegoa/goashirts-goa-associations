@@ -1,6 +1,6 @@
 import { avatarSrc } from './avatars'
 import { inviteHostPath } from './coins'
-import { groupsFound } from './share'
+import { groupsFound, resultTitle } from './share'
 import { TIER_COLORS, type DifficultyGrade, type GuessRow } from './types'
 
 export interface ShareCardOptions {
@@ -171,7 +171,7 @@ function paintPlayer(ctx: CanvasRenderingContext2D, options: ShareCardOptions, a
 
 function paintHero(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   const found = groupsFound(options.guesses)
-  const headline = !options.won ? 'SO CLOSE!' : options.mistakes === 0 ? 'PERFECT SOLVE!' : 'BOARD SOLVED!'
+  const headline = resultTitle(options.mistakes, options.won)
   const signedIn = Boolean(options.username)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
