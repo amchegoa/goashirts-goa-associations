@@ -53,6 +53,21 @@ export function buildShareText(options: {
   ].join('\n')
 }
 
+export function buildShareCardCaption(options: {
+  mode?: 'daily' | 'level' | string
+  puzzleNumber: number
+  mistakes: number
+  won: boolean
+  username?: string | null
+  url?: string | null
+}): string {
+  const title =
+    options.mode === 'level' ? `Goa Connect Level #${options.puzzleNumber}` : `Goa Connect #${options.puzzleNumber}`
+  const url = options.url || inviteUrl(options.username)
+  const cta = options.won ? 'Can you beat my board?' : 'Can you crack today’s Goa word puzzle?'
+  return `${title} — ${resultTitle(options.mistakes, options.won)} ${cta} 👉 ${url}`
+}
+
 export function resultTitle(mistakes: number, won: boolean): string {
   if (!won) return 'Tough Board'
   if (mistakes === 0) return 'Flawless!'

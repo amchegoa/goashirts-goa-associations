@@ -71,7 +71,7 @@ import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS
 import { GLIDE_MS, GLIDE_STAGGER_MS, glideWindowMs, remainingAfterSolve } from './game/solveFx'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
-import { buildShareText, resultStars, resultSubtext, resultTitle } from './game/share'
+import { buildShareCardCaption, buildShareText, resultStars, resultSubtext, resultTitle } from './game/share'
 import { renderShareCard } from './game/shareCard'
 import {
   hasSeenRules,
@@ -810,6 +810,14 @@ export default function App() {
     rank: shareRankValue,
   })
 
+  const shareCardCaption = buildShareCardCaption({
+    mode: shareMode,
+    puzzleNumber,
+    mistakes: game.mistakes,
+    won: game.status === 'won',
+    username: profile?.username,
+  })
+
   const shareResult = async () => {
     try {
       const blob = await renderShareCard({
@@ -828,7 +836,7 @@ export default function App() {
       })
       const file = new File([blob], 'goashirts-goa-connect.png', { type: 'image/png' })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: shareText })
+        await navigator.share({ files: [file], text: shareCardCaption })
         return
       }
     } catch {

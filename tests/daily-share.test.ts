@@ -9,7 +9,7 @@ import {
   streakNudge,
 } from '../src/game/daily'
 import { getPuzzleById } from '../src/game/puzzles'
-import { buildShareText, formatGuessGrid, resultSubtext, resultTitle } from '../src/game/share'
+import { buildShareCardCaption, buildShareText, formatGuessGrid, resultSubtext, resultTitle } from '../src/game/share'
 import { recordDailyResult, EMPTY_STATS } from '../src/game/storage'
 import type { GuessRow } from '../src/game/types'
 
@@ -166,5 +166,33 @@ describe('daily stats', () => {
     const missed = recordDailyResult(second, '2026-12-22', true)
     expect(missed.streak).toBe(1)
     expect(missed.bestStreak).toBe(2)
+  })
+})
+
+describe('image share card caption', () => {
+  const squares = ['🟩', '🟨', '🟦', '🟧', '🟪', '🟥']
+
+  it('builds one crisp line for a daily win with the link', () => {
+    const caption = buildShareCardCaption({ mode: 'daily', puzzleNumber: 4, mistakes: 1, won: true })
+    expect(caption).toBe('Goa Connect #4 — Sharp! Can you beat my board? 👉 https://play.goashirts.com')
+    expect(caption).not.toContain('\n')
+  })
+
+  it('labels level mode and never includes the emoji grid or stats', () => {
+    const caption = buildShareCardCaption({ mode: 'level', puzzleNumber: 11, mistakes: 3, won: true })
+    expect(caption).toBe('Goa Connect Level #11 — Clutch! Can you beat my board? 👉 https://play.goashirts.com')
+    for (const square of squares) expect(caption).not.toContain(square)
+    expect(caption).not.toContain('Score:')
+    expect(caption).not.toContain('Groups:')
+  })
+
+  it('keeps the personal referral link', () => {
+    const caption = buildShareCardCaption({ mode: 'daily', puzzleNumber: 2, mistakes: 0, won: true, username: 'robo' })
+    expect(caption).toBe('Goa Connect #2 — Flawless! Can you beat my board? 👉 https://play.goashirts.com/?ref=robo')
+  })
+
+  it('uses a challenge line for a loss', () => {
+    const caption = buildShareCardCaption({ mode: 'daily', puzzleNumber: 3, mistakes: 4, won: false })
+    expect(caption).toBe('Goa Connect #3 — Tough Board Can you crack today’s Goa word puzzle? 👉 https://play.goashirts.com')
   })
 })

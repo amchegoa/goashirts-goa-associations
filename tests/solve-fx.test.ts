@@ -162,6 +162,6 @@ describe('solve toast and feedback placement', () => {
   })
 
   it('ships the v13 service worker cache', () => {
-    expect(readFileSync('public/sw.js', 'utf8')).toContain('goashirts-games-v14')
+    expect(readFileSync('public/sw.js', 'utf8')).toContain('goashirts-games-v15')
   })
 })
