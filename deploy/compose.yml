@@ -9,6 +9,7 @@ services:
     container_name: goa-app
     restart: unless-stopped
     init: true
+    user: "1000:1000"      # node, whatever the image says
     depends_on:
       postgres:
         condition: service_healthy

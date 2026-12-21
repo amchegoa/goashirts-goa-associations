@@ -39,6 +39,8 @@ Create one Web Service:
 1. Create the network once: `docker network create goashirts-web`, and connect Caddy to it.
 2. Copy `deploy/env.example` to `/opt/goashirts/.env` (mode 600) and fill it in.
 3. Add `deploy/Caddyfile.goashirts` to the server's Caddyfile and reload Caddy.
-4. Deploy from your computer: `GOA_SSH="ssh -i KEYFILE user@server" deploy/deploy.sh`. It runs the tests, builds the image, ships it, and returns to the previous version if the new one is not healthy.
+4. Copy `deploy/compose.yml` to `/opt/goashirts/` and install `deploy/goa-deploy` as `/usr/local/bin/goa-deploy`. Later changes to these two files are also copied by hand; a deploy only changes the image.
+
+Every push to `v2` is tested, built and deployed by `.github/workflows/deploy.yml`. If the new version is not healthy, the server returns to the previous one. The secrets it needs are listed in that file. To deploy by hand: `GOA_SSH="ssh -i KEYFILE user@server" deploy/deploy.sh`.
 
 `deploy/goa-backup.*` is a nightly encrypted database backup (needs `age` and `rclone` on the server, settings in `/etc/goashirts/backup.env`).
