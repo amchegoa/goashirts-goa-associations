@@ -1,0 +1,86 @@
+# goashirts game on the VPS. Lives in /opt/goashirts next to .env (mode 600, see env.example).
+# No ports are published: the server's Caddy reaches goa-app over the "goashirts-web" network, and only the app
+# reaches Postgres, over the internal "db" network (no internet either way).
+name: goashirts
+
+services:
+  app:
+    image: goashirts-app:${GOA_TAG:-current}
+    container_name: goa-app
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://goashirts:${GOA_DB_PASSWORD:?set GOA_DB_PASSWORD in .env}@postgres:5432/goashirts?sslmode=disable
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      IP_HASH_SALT: ${IP_HASH_SALT:-}
+    networks: [web, db]
+    healthcheck:
+      # db must be "connected": without a database URL the app would silently keep scores in memory.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>r.json()).then(b=>process.exit(b.db==='connected'?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 400m
+    cpus: 1
+    pids_limit: 200
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  postgres:
+    image: postgres:18
+    container_name: goa-postgres      # the backup job uses this name
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30"]
+    environment:
+      POSTGRES_PASSWORD: ${GOA_DB_ADMIN_PASSWORD:?set GOA_DB_ADMIN_PASSWORD in .env}
+      POSTGRES_INITDB_ARGS: "--locale-provider=builtin --locale=C.UTF-8"
+      GOA_DB_PASSWORD: ${GOA_DB_PASSWORD}
+    configs:
+      - source: create-app-db
+        target: /docker-entrypoint-initdb.d/create-app-db.sh
+    volumes:
+      - pg-data:/var/lib/postgresql
+    networks: [db]
+    healthcheck:
+      # Over TCP on purpose: the first-start setup listens only on the socket, so this waits until it is finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "goashirts", "-q"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 1s
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 300m
+    cpus: 1
+    logging: *logging
+
+configs:
+  create-app-db:
+    # Runs once, on the first start with an empty volume. The app's user owns its database but is not a superuser.
+    content: |
+      psql -v ON_ERROR_STOP=1 -v pw="$$GOA_DB_PASSWORD" -U postgres <<'SQL'
+      CREATE ROLE goashirts LOGIN PASSWORD :'pw';
+      CREATE DATABASE goashirts OWNER goashirts;
+      REVOKE CONNECT ON DATABASE goashirts FROM PUBLIC;
+      SQL
+
+networks:
+  web:
+    name: goashirts-web
+    external: true
+  db:
+    internal: true
+
+volumes:
+  pg-data: {}

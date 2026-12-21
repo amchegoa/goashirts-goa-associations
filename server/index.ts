@@ -10,7 +10,7 @@ async function main() {
     await migrate(pool)
     const app = createApp(new PgStore(pool), { dbMode: 'connected', serveStatic: true })
     app.listen(port, () => {
-      console.log(`goashirts Games listening on ${port} with Neon Postgres`)
+      console.log(`goashirts Games listening on ${port} with Postgres`)
     })
     return
   }

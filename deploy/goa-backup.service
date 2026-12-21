@@ -1,0 +1,10 @@
+[Unit]
+Description=goashirts nightly database backup
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/goa-backup.sh
+Nice=10
+IOSchedulingClass=idle
