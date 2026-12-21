@@ -75,7 +75,7 @@ describe('share text and results copy', () => {
     })
     expect(text).toBe(
       [
-        'Goa Connect #1 (Welcome to Goa) — Flawless',
+        'Goa Connect #1 (Welcome to Goa) — Flawless!',
         '🟨🟨🟨🟨',
         '🟩🟩🟩🟩',
         '🟧🟧🟧🟧',
@@ -96,7 +96,7 @@ describe('share text and results copy', () => {
       mistakes: 1,
       score: 510,
     })
-    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — Sharp')
+    expect(text).toContain('Goa Connect #2 (Goan Kitchen) — Sharp!')
     expect(text).toContain('Score: 510 · Streak: 3 · Groups: 4/4')
     expect(text).toContain('https://play.goashirts.com')
     expect(text).not.toContain('Goa Associations')
@@ -136,9 +136,9 @@ describe('share text and results copy', () => {
   })
 
   it('picks the approved hype ladder titles from mistakes', () => {
-    expect(resultTitle(0, true)).toBe('Flawless')
-    expect(resultTitle(1, true)).toBe('Sharp')
-    expect(resultTitle(2, true)).toBe('Solid')
+    expect(resultTitle(0, true)).toBe('Flawless!')
+    expect(resultTitle(1, true)).toBe('Sharp!')
+    expect(resultTitle(2, true)).toBe('Solid!')
     expect(resultTitle(3, true)).toBe('Clutch!')
     expect(resultTitle(4, false)).toBe('Tough Board')
   })

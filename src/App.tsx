@@ -71,7 +71,7 @@ import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS
 import { GLIDE_MS, GLIDE_STAGGER_MS, glideWindowMs, remainingAfterSolve } from './game/solveFx'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
-import { buildShareText, resultSubtext, resultTitle } from './game/share'
+import { buildShareText, resultStars, resultSubtext, resultTitle } from './game/share'
 import { renderShareCard } from './game/shareCard'
 import {
   hasSeenRules,
@@ -1896,7 +1896,18 @@ export default function App() {
                 ✕
               </button>
             </div>
-            <p className="result-subtext">{resultSubtext(game.mistakes, game.status === 'won')}</p>
+            <div className={`result-badge ${game.status === 'won' ? 'result-badge-win' : 'result-badge-loss'}`}>
+              {game.status === 'won' && (
+                <span className="result-stars" aria-label={`${resultStars(game.mistakes, true)} of 3 stars`}>
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} aria-hidden="true" className={i < resultStars(game.mistakes, true) ? 'star-on' : 'star-off'}>
+                      {i < resultStars(game.mistakes, true) ? '★' : '☆'}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <span className="result-badge-text">{resultSubtext(game.mistakes, game.status === 'won')}</span>
+            </div>
             {practiceNote && <p className="practice-note">{practiceNote}</p>}
             <ResultShareCard
               puzzleNumber={puzzleNumber}

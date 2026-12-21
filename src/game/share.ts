@@ -55,10 +55,17 @@ export function buildShareText(options: {
 
 export function resultTitle(mistakes: number, won: boolean): string {
   if (!won) return 'Tough Board'
-  if (mistakes === 0) return 'Flawless'
-  if (mistakes === 1) return 'Sharp'
-  if (mistakes === 2) return 'Solid'
+  if (mistakes === 0) return 'Flawless!'
+  if (mistakes === 1) return 'Sharp!'
+  if (mistakes === 2) return 'Solid!'
   return 'Clutch!'
+}
+
+export function resultStars(mistakes: number, won: boolean): number {
+  if (!won) return 0
+  if (mistakes === 0) return 3
+  if (mistakes <= 2) return 2
+  return 1
 }
 
 export function resultSubtext(mistakes: number, won: boolean): string {
