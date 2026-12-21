@@ -1,0 +1,64 @@
+#!/bin/bash
+# Installed on the server as /usr/local/bin/goa-deploy. The GitHub deploy key can run only this (forced command).
+# "check": is the game healthy.  "deploy <commit sha>": reads a gzipped `docker save` of goashirts-app:<sha> on stdin,
+# starts it, and returns to the previous version if it is not healthy.
+# compose.yml and .env stay on the server: a deploy can only change the image. Output may appear in public GitHub logs.
+set -euo pipefail
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then read -r action sha extra <<<"$SSH_ORIGINAL_COMMAND" || true; else action=${1:-}; sha=${2:-}; extra=${3:-}; fi
+[ -z "${extra:-}" ] || { echo "refused: unknown command"; exit 2; }
+case "$action" in
+  check) [ -z "${sha:-}" ] ;;
+  deploy) [[ "${sha:-}" =~ ^[0-9a-f]{40}$ ]] ;;
+  *) false ;;
+esac || { echo "refused: unknown command"; exit 2; }
+[ "$(id -u)" = 0 ] || exec env -u SSH_ORIGINAL_COMMAND sudo -n /usr/local/bin/goa-deploy "$action" ${sha:+"$sha"}
+
+cd /opt/goashirts
+if [ "$action" = check ]; then
+  s=$(docker inspect -f '{{.State.Health.Status}}' goa-app 2>/dev/null || echo missing); echo "game: $s"; [ "$s" = healthy ]; exit
+fi
+
+exec 9>/run/goa-deploy.lock; flock -n 9 || { echo "another deploy is running"; exit 1; }
+work=$(mktemp -d /var/tmp/goa-deploy.XXXXXX); trap 'rm -rf "$work"' EXIT
+head -c 300000000 > "$work/image.tgz"
+{ gunzip -c "$work/image.tgz" || true; } | head -c 1500000000 > "$work/image.tar"
+python3 -I - "$work/image.tar" "$sha" <<'P'
+# Accept only an archive whose every image name is goashirts-app:<sha>, so a deploy cannot replace another app's image.
+import json, sys, tarfile
+path, sha = sys.argv[1:]
+names = {f"goashirts-app:{sha}", f"docker.io/library/goashirts-app:{sha}"}
+def no(why): sys.exit(f"refused: {why}")
+try:
+    with tarfile.open(path) as t:
+        files = {}
+        for m in t.getmembers():
+            n = m.name.removeprefix("./")
+            if n in ("index.json", "manifest.json", "repositories"):
+                if n in files or not m.isfile() or m.size > 1_000_000: no("odd archive")
+                files[n] = json.load(t.extractfile(m))
+except (tarfile.TarError, ValueError, OSError): no("not a complete image archive")
+tags = [x for m in files.get("manifest.json", []) for x in (m.get("RepoTags") or [])]
+if not tags or set(tags) - names: no("unexpected image name")
+if set(files.get("repositories", {})) - {"goashirts-app", "docker.io/library/goashirts-app"}: no("unexpected image name")
+for m in files.get("index.json", {}).get("manifests", []):
+    a = m.get("annotations") or {}
+    if a.get("io.containerd.image.name", f"goashirts-app:{sha}") not in names: no("unexpected image name")
+    if a.get("org.opencontainers.image.ref.name", sha) not in names | {sha}: no("unexpected image name")
+P
+docker load -q -i "$work/image.tar"; rm -f "$work"/image.*
+
+cp -p .env .env.previous
+old=$(sed -n 's/^GOA_TAG=//p' .env)
+set_tag() { sed -i '/^GOA_TAG=/d' .env; echo "GOA_TAG=$1" >> .env; }
+set_tag "$sha"
+if docker compose up -d --wait --wait-timeout 60 </dev/null >/dev/null 2>&1; then
+  # Keep the running and the previous image; remove older ones of this game only.
+  docker images goashirts-app --format '{{.Tag}}' | grep -vxF -e "$sha" -e "$old" | sed 's/^/goashirts-app:/' | xargs -r docker rmi >/dev/null || true
+  echo "deployed $sha"
+else
+  docker logs --tail 50 goa-app > last-failure.log 2>&1 || true; chmod 600 last-failure.log
+  set_tag "$old"
+  docker compose up -d --wait --wait-timeout 60 </dev/null >/dev/null 2>&1 && echo "new version was not healthy: previous version is running again (details: /opt/goashirts/last-failure.log)" \
+    || echo "new version was not healthy AND the previous one did not start: check the server"
+  exit 1
+fi

@@ -20,6 +20,7 @@ import {
 import { ensureDevice } from './device.ts'
 import { parseLeaderboardScope } from './leaderboard.ts'
 import { suggestUsername, verifyGoogleIdToken, type GoogleVerifier } from './google.ts'
+import { LoginLimiter } from './loginLimit.ts'
 import { MemoryStore } from './memory.ts'
 import type { PgStore } from './pg.ts'
 import type { CoinSpendItem } from '../src/game/coins.ts'
@@ -44,6 +45,7 @@ export function createApp(
   options?: { dbMode?: 'connected' | 'memory'; serveStatic?: boolean; googleVerifier?: GoogleVerifier },
 ) {
   const app = express()
+  const loginLimiter = new LoginLimiter()
   app.set('trust proxy', 1)
   app.use(express.json({ limit: '1mb' }))
   app.use(cookieParser())
@@ -191,11 +193,17 @@ export function createApp(
   app.post('/api/auth/login', async (req, res) => {
     const email = normalizeEmail(String(req.body.email ?? ''))
     const password = String(req.body.password ?? '')
+    if (loginLimiter.isBlocked(req.ip, email)) {
+      res.status(429).json({ error: 'Too many wrong passwords. Please try again in 15 minutes.' })
+      return
+    }
     const user = await maybe(store.findUserByEmail(email))
     if (!user || !verifyPassword(password, user.passwordHash)) {
+      loginLimiter.fail(req.ip, email)
       res.status(401).json({ error: 'Email or password is wrong.' })
       return
     }
+    loginLimiter.clear(req.ip, email)
     setSession(res, user.id)
     res.json({ profile: await profileWithRanks(user.id) })
   })

@@ -1,0 +1,18 @@
+# Add at the end of the server's Caddyfile. For testing, use the temporary name first.
+play.goashirts.com {
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+	reverse_proxy goa-app:3000
+	log {
+		output stdout
+		format console
+	}
+}

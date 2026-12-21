@@ -44,7 +44,9 @@ export function createPool(): pg.Pool {
   const url = connectionString()
   if (!url) throw new Error('DATABASE_URL is not set')
   const local = /localhost|127\.0\.0\.1/.test(url)
-  const needsSsl = !local || /neon\.tech|sslmode=require/i.test(url) || process.env.PGSSL === 'true'
+  // sslmode=disable: the database container next to the app, on a private network of this server.
+  const plain = /[?&]sslmode=disable(&|$)/i.test(url)
+  const needsSsl = !plain && (!local || /neon\.tech|sslmode=require/i.test(url) || process.env.PGSSL === 'true')
   return new Pool({
     connectionString: url,
     ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
