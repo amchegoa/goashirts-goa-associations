@@ -67,7 +67,7 @@ import {
   toggleSelect,
 } from './game/engine'
 import { countLabel } from './game/format'
-import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS } from './game/progress'
+import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS, guestCanAdvance, guestNextPlay, isGuestFreeLevel } from './game/progress'
 import { GLIDE_MS, GLIDE_STAGGER_MS, glideWindowMs, remainingAfterSolve } from './game/solveFx'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
@@ -498,6 +498,14 @@ export default function App() {
     setGame(createGame(nextPuzzle, `archive-${istDate}`))
     setShowResults(false)
     recordedRef.current = null
+  }
+
+  const openLevelForPlayer = (id: number) => {
+    if (!profile && !isGuestFreeLevel(id)) {
+      openGuestGate(id)
+      return
+    }
+    startLevel(id)
   }
 
   const openGuestGate = (puzzleId: number) => {
@@ -1014,7 +1022,12 @@ export default function App() {
 
   const goNextPuzzle = () => {
     if (!profile) {
-      const pendingId = nextPlay.kind === 'caught-up' ? 1 : nextPlay.puzzleId
+      const guestNext = guestNextPlay(mode, puzzle.id)
+      if (guestNext.kind === 'starter') {
+        startLevel(guestNext.puzzleId)
+        return
+      }
+      const pendingId = nextPlay.kind === 'caught-up' ? 3 : nextPlay.puzzleId
       openGuestGate(pendingId)
       return
     }
@@ -1206,7 +1219,7 @@ export default function App() {
                   View Result
                 </button>
                 <button className="post-next-btn" type="button" onClick={goNextPuzzle}>
-                  {nextPlay.kind === 'caught-up' && profile ? 'Next Daily at midnight IST' : profile ? 'Next Puzzle →' : 'Sign in free for Next Puzzle →'}
+                  {nextPlay.kind === 'caught-up' && profile ? 'Next Daily at midnight IST' : profile || guestCanAdvance(mode, puzzle.id) ? 'Next Puzzle →' : 'Sign in free for Next Puzzle →'}
                 </button>
               </div>
             )}
@@ -1264,7 +1277,7 @@ export default function App() {
                       >
                         <div>
                           <strong>{record?.completed ? '✓ ' : ''}Daily #{number}. {item.name}</strong>
-                          <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : date}</span>
+                          <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : !profile ? '🔒 Sign in to unlock' : date}</span>
                         </div>
                         <div className="level-side">
                           <GradePill grade={item.difficulty_grade} />
@@ -1286,20 +1299,23 @@ export default function App() {
                       key={item.id}
                       className="level-card"
                       type="button"
-                      onClick={() => {
-                        if (!profile) {
-                          openGuestGate(item.id)
-                          return
-                        }
-                        startLevel(item.id)
-                      }}
+                      onClick={() => openLevelForPlayer(item.id)}
+                      aria-label={!profile && !isGuestFreeLevel(item.id) ? `Level ${item.id}. ${item.name}. Locked, sign in to play` : undefined}
                     >
                       <div>
                         <strong>
                           {record?.completed ? '✓ ' : ''}
                           {item.id}. {item.name}
                         </strong>
-                        <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : 'Ready to play'}</span>
+                        <span>
+                          {record?.completed
+                            ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts`
+                            : !profile && !isGuestFreeLevel(item.id)
+                              ? '🔒 Sign in to unlock'
+                              : !profile
+                                ? 'Free to play'
+                                : 'Ready to play'}
+                        </span>
                       </div>
                       <div className="level-side">
                         <GradePill grade={item.difficulty_grade} />
@@ -1466,6 +1482,46 @@ export default function App() {
               <img src="/logos/goashirts-games.png?v=1" alt="" />
               <h2>goashirts Games</h2>
             </div>
+            <article className="game-card live">
+              <div className="game-card-head">
+                <img className="game-logo" src="/logos/goa-grid.png?v=1" alt="" />
+                <div>
+                  <div className="game-card-kicker">Play Now</div>
+                  <h3>Goa Connect</h3>
+                </div>
+              </div>
+              <p className="game-card-sub">Group 16 Goan words into 4 hidden connections</p>
+              <p>{dailyPuzzle.name}</p>
+              <div className="game-card-meta">
+                <GradePill grade={dailyPuzzle.difficulty_grade} />
+                <span>{starterSolved} / {STARTER_LEVEL_COUNT}</span>
+              </div>
+              <button className="primary-btn" type="button" onClick={startDaily}>
+                Play Now
+              </button>
+            </article>
+
+            <article className="game-card soon" aria-disabled="true">
+              <div className="game-card-head">
+                <img className="game-logo" src="/logos/goa-crossword.png?v=1" alt="" />
+                <div>
+                  <div className="soon-badge">Coming Soon</div>
+                  <h3>Goa Daily Crossword</h3>
+                </div>
+              </div>
+              <p>Bite-sized Goan mini crosswords</p>
+            </article>
+            <article className="game-card soon" aria-disabled="true">
+              <div className="game-card-head">
+                <img className="game-logo" src="/logos/goa-word-trip.png?v=1" alt="" />
+                <div>
+                  <div className="soon-badge">Coming Soon</div>
+                  <h3>Goa Word Trip</h3>
+                </div>
+              </div>
+              <p>Swipe letters across coastal stages</p>
+            </article>
+
             <div className="hub-player">
               <div className="hub-player-head">
                 <GoaAvatar avatarId={profile?.avatarId ?? 'crab'} size={48} />
@@ -1509,46 +1565,6 @@ export default function App() {
                 {shopError && tab === 'games' && <p className="auth-error">{shopError}</p>}
               </div>
             </div>
-
-            <article className="game-card live">
-              <div className="game-card-head">
-                <img className="game-logo" src="/logos/goa-grid.png?v=1" alt="" />
-                <div>
-                  <div className="game-card-kicker">Play Now</div>
-                  <h3>Goa Connect</h3>
-                </div>
-              </div>
-              <p className="game-card-sub">Group 16 Goan words into 4 hidden connections</p>
-              <p>{dailyPuzzle.name}</p>
-              <div className="game-card-meta">
-                <GradePill grade={dailyPuzzle.difficulty_grade} />
-                <span>{starterSolved} / {STARTER_LEVEL_COUNT}</span>
-              </div>
-              <button className="primary-btn" type="button" onClick={startDaily}>
-                Play Now
-              </button>
-            </article>
-
-            <article className="game-card soon" aria-disabled="true">
-              <div className="game-card-head">
-                <img className="game-logo" src="/logos/goa-crossword.png?v=1" alt="" />
-                <div>
-                  <div className="soon-badge">Coming Soon</div>
-                  <h3>Goa Daily Crossword</h3>
-                </div>
-              </div>
-              <p>Bite-sized Goan mini crosswords</p>
-            </article>
-            <article className="game-card soon" aria-disabled="true">
-              <div className="game-card-head">
-                <img className="game-logo" src="/logos/goa-word-trip.png?v=1" alt="" />
-                <div>
-                  <div className="soon-badge">Coming Soon</div>
-                  <h3>Goa Word Trip</h3>
-                </div>
-              </div>
-              <p>Swipe letters across coastal stages</p>
-            </article>
 
             <article className="install-card">
               <h3>Install on Home Screen</h3>
@@ -1644,7 +1660,7 @@ export default function App() {
                 <h3>Levels & Ranks</h3>
                 <ul>
                   <li>Today’s Daily is the only puzzle that counts for Today’s Board and your streak. It unlocks at midnight IST.</li>
-                  <li>30 Starter Levels are playable anytime after you sign in. The other 330 puzzles are Daily boards, one per day, with past dailies in the archive.</li>
+                  <li>Guests get 3 free puzzles: today’s Daily plus Starter Levels 1 and 2. The other Starter Levels are playable anytime after you sign in. The other 330 puzzles are Daily boards, one per day, with past dailies in the archive.</li>
                   <li>Win the Daily on consecutive days to grow your streak. A miss or loss resets it.</li>
                   <li>Sign in to appear on Daily and All-Time Ranks.</li>
                 </ul>
@@ -1706,7 +1722,21 @@ export default function App() {
             setGoogleCredential('')
           }}
         >
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
+          <div className="modal auth-modal" onClick={(event) => event.stopPropagation()}>
+            <button
+              className="auth-close"
+              type="button"
+              aria-label="Close sign in"
+              onClick={() => {
+                setAuthOpen(false)
+                setAuthGate(false)
+                pendingLevelRef.current = null
+                setGoogleNeedsUsername(false)
+                setGoogleCredential('')
+              }}
+            >
+              ×
+            </button>
             {googleNeedsUsername ? (
               <>
                 <h2>Pick your @username & avatar</h2>
@@ -1745,11 +1775,11 @@ export default function App() {
               <>
                 {authGate && (
                   <p className="auth-gate-banner">
-                    Loved that? Sign in free to unlock 30 Starter Levels, save your streak & join Today&apos;s Board.
+                    Loved those 3 puzzles? Sign in free to unlock all remaining levels, save your streak &amp; join the leaderboard.
                   </p>
                 )}
                 <h2>{authMode === 'register' ? 'Sign In / Create Account' : 'Welcome back'}</h2>
-                <p>{authGate ? 'One tap with Google, or a quick username, and the next puzzle starts right away.' : 'Save your streak, score, and solved boards. Guests can still play today’s puzzle.'}</p>
+                <p>{authGate ? 'One tap with Google, or a quick username, and the next puzzle starts right away.' : 'Save your streak, score, and solved boards. Guests can play today’s puzzle plus Levels 1 and 2 for free.'}</p>
                 {googleClientId && (
                   <>
                     <button
@@ -1949,7 +1979,7 @@ export default function App() {
               </button>
               <div className="result-cta-row">
                 <button className="result-next-btn" type="button" onClick={goNextPuzzle}>
-                  {nextPlay.kind === 'caught-up' && profile ? 'Next Daily at midnight IST' : profile ? 'Next Puzzle →' : 'Sign in free for Next Puzzle →'}
+                  {nextPlay.kind === 'caught-up' && profile ? 'Next Daily at midnight IST' : profile || guestCanAdvance(mode, puzzle.id) ? 'Next Puzzle →' : 'Sign in free for Next Puzzle →'}
                 </button>
                 <button className="result-board-btn" type="button" onClick={() => setShowResults(false)}>
                   See the board

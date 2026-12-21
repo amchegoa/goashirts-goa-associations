@@ -65,3 +65,26 @@ export function nextPlayTarget(options: {
 export function nextUnsolvedLevelId(currentId: number, solvedIds: Iterable<number>): number {
   return nextUnsolvedStarterId(currentId, solvedIds) ?? (isStarterLevel(currentId) ? currentId : 1)
 }
+
+/** Guests can play today's Daily plus Starter Levels 1 and 2 (3 free puzzles) before signing in. */
+export const GUEST_FREE_STARTER_LEVELS = 2
+
+export function isGuestFreeLevel(levelId: number): boolean {
+  return Number.isInteger(levelId) && levelId >= 1 && levelId <= GUEST_FREE_STARTER_LEVELS
+}
+
+export type GuestNext = { kind: 'starter'; puzzleId: number } | { kind: 'signin' }
+
+/**
+ * Guest Next Puzzle flow: Daily -> Level 1 -> Level 2 -> sign-in prompt.
+ * Past dailies and Level 3+ always ask the guest to sign in.
+ */
+export function guestNextPlay(currentMode: 'daily' | 'level' | 'archive', currentPuzzleId: number): GuestNext {
+  if (currentMode === 'daily') return { kind: 'starter', puzzleId: 1 }
+  if (currentMode === 'level' && currentPuzzleId === 1) return { kind: 'starter', puzzleId: 2 }
+  return { kind: 'signin' }
+}
+
+export function guestCanAdvance(currentMode: 'daily' | 'level' | 'archive', currentPuzzleId: number): boolean {
+  return guestNextPlay(currentMode, currentPuzzleId).kind === 'starter'
+}
