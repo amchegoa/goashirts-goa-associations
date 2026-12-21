@@ -1,5 +1,4 @@
 let context: AudioContext | null = null
-let unlocked = false
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -13,11 +12,10 @@ function getContext(): AudioContext | null {
   return context
 }
 
-export async function unlockAudio(): Promise<void> {
+export function unlockAudio(): void {
   const ctx = getContext()
   if (!ctx) return
-  if (ctx.state === 'suspended') await ctx.resume()
-  unlocked = true
+  if (ctx.state === 'suspended') void ctx.resume()
 }
 
 const BGM_SRC = '/audio/goa-grid-bgm.mp3'
@@ -88,7 +86,7 @@ function pluck(ctx: AudioContext, frequency: number, start: number, duration: nu
   osc.type = type
   osc.frequency.setValueAtTime(frequency, start)
   gain.gain.setValueAtTime(0.0001, start)
-  gain.gain.exponentialRampToValueAtTime(gainValue, start + 0.01)
+  gain.gain.exponentialRampToValueAtTime(gainValue, start + 0.012)
   gain.gain.exponentialRampToValueAtTime(0.0001, start + duration)
   osc.connect(gain)
   gain.connect(ctx.destination)
@@ -97,7 +95,8 @@ function pluck(ctx: AudioContext, frequency: number, start: number, duration: nu
 }
 
 function withAudio(muted: boolean, play: (ctx: AudioContext) => void): void {
-  if (muted || !unlocked) return
+  if (muted) return
+  unlockAudio()
   const ctx = getContext()
   if (!ctx) return
   play(ctx)
@@ -106,40 +105,48 @@ function withAudio(muted: boolean, play: (ctx: AudioContext) => void): void {
 export function playSelect(muted: boolean, selected: boolean): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    pluck(ctx, selected ? 392 : 330, now, 0.08, 0.07, 'triangle')
-    pluck(ctx, selected ? 523.25 : 392, now + 0.02, 0.07, 0.03, 'sine')
+    pluck(ctx, selected ? 392 : 330, now, 0.08, 0.08, 'triangle')
+    pluck(ctx, selected ? 523.25 : 392, now + 0.02, 0.07, 0.04, 'sine')
   })
 }
 
-export function playSolve(muted: boolean): void {
+export function playSolve(muted: boolean, group = 1): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    ;[329.63, 392.0, 493.88, 587.33].forEach((note, index) => {
-      pluck(ctx, note, now + index * 0.07, 0.22, 0.06, 'triangle')
+    const lift = 1 + (Math.min(Math.max(group, 1), 3) - 1) * 0.07
+    const notes = [392, 493.88, 587.33, 739.99].map((note) => note * lift)
+    notes.forEach((note, index) => {
+      pluck(ctx, note, now + index * 0.055, 0.2, 0.09, 'triangle')
+      pluck(ctx, note * 2, now + index * 0.055, 0.12, 0.03, 'sine')
     })
+    if (group >= 4) playWinChord(ctx, now + 0.08)
+  })
+}
+
+function playWinChord(ctx: AudioContext, start: number): void {
+  ;[523.25, 659.25, 783.99, 1046.5].forEach((note, index) => {
+    pluck(ctx, note, start + index * 0.04, 0.42, 0.08, 'triangle')
+    pluck(ctx, note * 2, start + index * 0.04, 0.28, 0.03, 'sine')
   })
 }
 
 export function playWrong(muted: boolean): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    pluck(ctx, 146.83, now, 0.16, 0.08, 'sine')
-    pluck(ctx, 110, now + 0.04, 0.18, 0.05, 'triangle')
+    pluck(ctx, 146.83, now, 0.16, 0.1, 'sine')
+    pluck(ctx, 110, now + 0.04, 0.18, 0.07, 'triangle')
   })
 }
 
 export function playWin(muted: boolean): void {
   withAudio(muted, (ctx) => {
-    const now = ctx.currentTime
-    ;[392, 493.88, 587.33, 783.99].forEach((note, index) => {
-      pluck(ctx, note, now + index * 0.09, 0.24, 0.06, 'triangle')
-    })
+    playWinChord(ctx, ctx.currentTime)
   })
 }
 
 export function playHint(muted: boolean): void {
   withAudio(muted, (ctx) => {
-    pluck(ctx, 659.25, ctx.currentTime, 0.12, 0.05, 'sine')
+    pluck(ctx, 659.25, ctx.currentTime, 0.12, 0.06, 'sine')
   })
 }
 
@@ -148,8 +155,8 @@ export function playCardReveal(muted: boolean, rarity: 'common' | 'holo' | 'gold
     const now = ctx.currentTime
     const notes = rarity === 'gold' ? [523.25, 659.25, 783.99, 1046.5] : rarity === 'holo' ? [587.33, 739.99, 880] : [440, 554.37]
     notes.forEach((note, index) => {
-      pluck(ctx, note, now + index * 0.08, 0.28, 0.05, 'sine')
-      pluck(ctx, note * 2, now + index * 0.08, 0.18, 0.02, 'triangle')
+      pluck(ctx, note, now + index * 0.08, 0.28, 0.06, 'sine')
+      pluck(ctx, note * 2, now + index * 0.08, 0.18, 0.025, 'triangle')
     })
   })
 }

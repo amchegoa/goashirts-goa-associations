@@ -68,6 +68,7 @@ import {
 } from './game/engine'
 import { countLabel } from './game/format'
 import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS } from './game/progress'
+import { holdBoardForSwoop, swoopWindowMs } from './game/solveFx'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
 import { buildShareText, resultTitle } from './game/share'
@@ -468,7 +469,7 @@ export default function App() {
   }
 
   const onFirstPointer = () => {
-    void unlockAudio()
+    unlockAudio()
     if (!musicStartedRef.current) {
       musicStartedRef.current = true
       void syncBackgroundMusic(musicOn)
@@ -509,32 +510,30 @@ export default function App() {
       if (last.correct) {
         const solvedTitle = next.solved[next.solved.length - 1]?.title ?? null
         const reduced = prefersReducedMotion()
+        const swoopMs = swoopWindowMs(reduced)
         submitLockRef.current = true
-        playSolve(muted)
-        if (next.status === 'won') {
-          playWin(muted)
-          if (confettiRef.current) burstConfetti(confettiRef.current)
-        }
-        setSolveHop([...game.selected])
+        unlockAudio()
+        playSolve(muted, game.solved.length + 1)
+        setSolveHop([...holdBoardForSwoop(game).selected])
         queueSolveTimer(() => {
           setSolveHop([])
           setSwoopTitle(solvedTitle)
           setGame(next)
-          queueSolveTimer(() => setSwoopTitle(null), reduced ? 0 : 340)
+          queueSolveTimer(() => setSwoopTitle(null), reduced ? 0 : 320)
           if (next.status === 'won') {
+            playWin(muted)
+            if (confettiRef.current) burstConfetti(confettiRef.current)
             void finishIfNeeded(next, { deferResults: true })
             setCelebrating(true)
+            queueSolveTimer(() => {
+              setCelebrating(false)
+              setShowResults(true)
+              submitLockRef.current = false
+            }, WIN_RESULT_DELAY_MS)
           } else {
             submitLockRef.current = false
           }
-        }, reduced ? 0 : 445)
-        if (next.status === 'won') {
-          queueSolveTimer(() => {
-            setCelebrating(false)
-            setShowResults(true)
-            submitLockRef.current = false
-          }, WIN_RESULT_DELAY_MS)
-        }
+        }, swoopMs)
         return
       }
       playWrong(muted)
@@ -1076,8 +1075,8 @@ export default function App() {
                         }}
                         type="button"
                         data-word={word}
-                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${hopIndex >= 0 ? ' hop' : ''}`}
-                        style={hopIndex >= 0 ? { animationDelay: `${hopIndex * 55}ms` } : undefined}
+                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${hopIndex >= 0 ? ' hop swooping' : ''}`}
+                        style={hopIndex >= 0 ? { animationDelay: `${hopIndex * 32}ms` } : undefined}
                         onClick={() => onTile(word)}
                         disabled={solveHop.length > 0 || celebrating}
                       >

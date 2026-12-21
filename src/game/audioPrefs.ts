@@ -28,8 +28,8 @@ export function saveMusicEnabled(enabled: boolean): void {
   writeFlag(MUSIC_KEY, enabled)
 }
 
-export function loadSfxEnabled(fallbackMuted: boolean): boolean {
-  return readFlag(SFX_KEY, !fallbackMuted)
+export function loadSfxEnabled(_fallbackMuted = false): boolean {
+  return readFlag(SFX_KEY, true)
 }
 
 export function saveSfxEnabled(enabled: boolean): void {

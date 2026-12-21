@@ -7,7 +7,7 @@ import {
 import type { LevelRecord } from './types'
 
 export const CAUGHT_UP_MESSAGE = 'All caught up — next Daily at midnight IST'
-export const WIN_RESULT_DELAY_MS = 780
+export const WIN_RESULT_DELAY_MS = 750
 
 export function solvedPuzzleIds(levels: Record<string, LevelRecord>): number[] {
   return Object.entries(levels)

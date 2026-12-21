@@ -442,7 +442,7 @@ button { cursor: pointer; }
 }
 
 .banner.swoop {
-  animation: bannerSwoopIn 320ms cubic-bezier(.2, .9, .2, 1);
+  animation: bannerSwoopIn 300ms cubic-bezier(.18, .9, .22, 1);
 }
 
 .win-cheer {
@@ -541,8 +541,12 @@ button { cursor: pointer; }
 
 .tile.flying { animation: fly-merge 500ms ease forwards; }
 
-.tile.hop {
-  animation: tileHop 280ms cubic-bezier(.2, .8, .2, 1);
+.tile.hop,
+.tile.swooping {
+  position: relative;
+  z-index: 4;
+  animation: tileSwoop 320ms cubic-bezier(.18, .84, .22, 1) forwards;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.42), 0 18px 28px rgba(79, 70, 229, 0.38);
 }
 
 .grid.shake .tile.selected { animation: shake 380ms ease; }
@@ -1789,15 +1793,15 @@ button { cursor: pointer; }
 }
 
 @keyframes bannerSwoopIn {
-  from { opacity: 0; transform: translateY(16px) scale(0.92); }
-  70% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  from { opacity: 0; transform: translateY(22px) scale(0.84); }
+  62% { opacity: 1; transform: translateY(-5px) scale(1.04); }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes tileHop {
-  0% { transform: translateY(-2px) scale(1); }
-  45% { transform: translateY(-12px) scale(1.045); }
-  100% { transform: translateY(-2px) scale(1); }
+@keyframes tileSwoop {
+  0% { transform: translateY(-2px) scale(1); opacity: 1; }
+  32% { transform: translateY(-18px) scale(1.08); opacity: 1; }
+  100% { transform: translateY(-88px) scale(0.72); opacity: 0.2; }
 }
 
 .overlay.result-enter {
