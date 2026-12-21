@@ -68,7 +68,17 @@ import {
 } from './game/engine'
 import { countLabel } from './game/format'
 import { CAUGHT_UP_MESSAGE, nextPlayTarget, solvedPuzzleIds, WIN_RESULT_DELAY_MS } from './game/progress'
-import { holdBoardForSwoop, swoopWindowMs } from './game/solveFx'
+import {
+  FINAL_WAVE_MS,
+  GLIDE_MS,
+  GLIDE_STAGGER_MS,
+  glideWindowMs,
+  POP_MS,
+  POP_STAGGER_MS,
+  remainingAfterSolve,
+  reorderForSolve,
+  solveLandingOrder,
+} from './game/solveFx'
 import { getPuzzleById, PUZZLES } from './game/puzzles'
 import { rarityForWin, scorePuzzle } from './game/scoring'
 import { buildShareText, resultTitle } from './game/share'
@@ -194,7 +204,9 @@ export default function App() {
   const [rankScope, setRankScope] = useState<LeaderboardScope>('daily')
   const [ranks, setRanks] = useState<Awaited<ReturnType<typeof fetchLeaderboard>> | null>(null)
   const [solveHop, setSolveHop] = useState<string[]>([])
+  const [gliding, setGliding] = useState<string[]>([])
   const [swoopTitle, setSwoopTitle] = useState<string | null>(null)
+  const glideWordsRef = useRef<string[]>([])
   const [celebrating, setCelebrating] = useState(false)
   const [authGate, setAuthGate] = useState(false)
   const pendingLevelRef = useRef<number | null>(null)
@@ -286,6 +298,7 @@ export default function App() {
       const node = tileRefs.current.get(word)
       if (node) nextRects.set(word, node.getBoundingClientRect())
     }
+    const moving: { node: HTMLButtonElement; dx: number; dy: number; delay: number }[] = []
     for (const [word, rect] of nextRects) {
       const prev = prevRects.current.get(word)
       const node = tileRefs.current.get(word)
@@ -293,12 +306,28 @@ export default function App() {
       const dx = prev.left - rect.left
       const dy = prev.top - rect.top
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue
-      node.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-        { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' },
-      )
+      const glideIndex = glideWordsRef.current.indexOf(word)
+      moving.push({ node, dx, dy, delay: glideIndex >= 0 ? glideIndex * GLIDE_STAGGER_MS : 0 })
+    }
+    for (const item of moving) {
+      item.node.style.transition = 'none'
+      item.node.style.transform = `translate3d(${item.dx}px, ${item.dy}px, 0)`
+    }
+    if (moving[0]) void moving[0].node.offsetWidth
+    for (const item of moving) {
+      item.node.style.transition = `transform ${GLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1) ${item.delay}ms`
+      item.node.style.transform = 'translate3d(0, 0, 0)'
     }
     prevRects.current = nextRects
+    if (moving.length === 0) return
+    const settleMs = Math.max(...moving.map((item) => item.delay)) + GLIDE_MS
+    const timer = window.setTimeout(() => {
+      for (const item of moving) {
+        item.node.style.transition = ''
+        item.node.style.transform = ''
+      }
+    }, settleMs)
+    return () => window.clearTimeout(timer)
   }, [game.remaining])
 
   const mintLocal = (
@@ -315,6 +344,8 @@ export default function App() {
     solveTimersRef.current = []
     submitLockRef.current = false
     setSolveHop([])
+    setGliding([])
+    glideWordsRef.current = []
     setSwoopTitle(null)
     setCelebrating(false)
   }
@@ -510,16 +541,29 @@ export default function App() {
       if (last.correct) {
         const solvedTitle = next.solved[next.solved.length - 1]?.title ?? null
         const reduced = prefersReducedMotion()
-        const swoopMs = swoopWindowMs(reduced)
+        const landing = solveLandingOrder(game.remaining, game.selected)
+        const finalRow = game.remaining.length === 4
         submitLockRef.current = true
         unlockAudio()
         playSolve(muted, game.solved.length + 1)
-        setSolveHop([...holdBoardForSwoop(game).selected])
-        queueSolveTimer(() => {
+        setSolveHop(landing)
+
+        const commitSolved = () => {
+          for (const word of game.remaining) {
+            const node = tileRefs.current.get(word)
+            if (!node) continue
+            node.style.transition = ''
+            node.style.transform = ''
+          }
           setSolveHop([])
+          setGliding([])
+          glideWordsRef.current = []
           setSwoopTitle(solvedTitle)
-          setGame(next)
-          queueSolveTimer(() => setSwoopTitle(null), reduced ? 0 : 320)
+          setGame((current) => ({
+            ...next,
+            remaining: remainingAfterSolve(current.remaining, game.selected),
+          }))
+          queueSolveTimer(() => setSwoopTitle(null), reduced ? 0 : 220)
           if (next.status === 'won') {
             playWin(muted)
             if (confettiRef.current) burstConfetti(confettiRef.current)
@@ -533,7 +577,33 @@ export default function App() {
           } else {
             submitLockRef.current = false
           }
-        }, swoopMs)
+        }
+
+        if (reduced) {
+          commitSolved()
+          return
+        }
+
+        queueSolveTimer(() => {
+          if (finalRow) {
+            commitSolved()
+            return
+          }
+          prevRects.current = new Map(
+            game.remaining.flatMap((word) => {
+              const node = tileRefs.current.get(word)
+              return node ? [[word, node.getBoundingClientRect()] as const] : []
+            }),
+          )
+          glideWordsRef.current = landing
+          setSolveHop([])
+          setGliding(landing)
+          setGame((current) => ({
+            ...current,
+            remaining: reorderForSolve(current.remaining, current.selected),
+          }))
+          queueSolveTimer(commitSolved, glideWindowMs(false))
+        }, finalRow ? FINAL_WAVE_MS : POP_MS)
         return
       }
       playWrong(muted)
@@ -1033,7 +1103,7 @@ export default function App() {
             </section>
 
             <section className="board">
-              {game.status === 'playing' && (
+              {(game.status === 'playing' || celebrating) && (
                 <p className="board-prompt">Group 4 connected Goa words</p>
               )}
               {game.solved.length > 0 && (
@@ -1066,6 +1136,8 @@ export default function App() {
                     const selected = game.selected.includes(word)
                     const hinted = game.hintWords.includes(word)
                     const hopIndex = solveHop.indexOf(word)
+                    const glidingTile = gliding.includes(word)
+                    const finalWave = solveHop.length === 4 && game.remaining.length === 4
                     return (
                       <button
                         key={word}
@@ -1075,10 +1147,10 @@ export default function App() {
                         }}
                         type="button"
                         data-word={word}
-                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${hopIndex >= 0 ? ' hop swooping' : ''}`}
-                        style={hopIndex >= 0 ? { animationDelay: `${hopIndex * 32}ms` } : undefined}
+                        className={`tile ${tileClass(word)}${selected ? ' selected' : ''}${hinted ? ' hinted' : ''}${hopIndex >= 0 ? (finalWave ? ' wave' : ' pop') : ''}${glidingTile ? ' gliding' : ''}`}
+                        style={hopIndex >= 0 ? { animationDelay: `${hopIndex * (finalWave ? 30 : POP_STAGGER_MS)}ms` } : undefined}
                         onClick={() => onTile(word)}
-                        disabled={solveHop.length > 0 || celebrating}
+                        disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}
                       >
                         <span>{word}</span>
                       </button>
@@ -1090,16 +1162,16 @@ export default function App() {
 
             {game.status === 'playing' ? (
               <div className="actions">
-                <button className="action-btn" type="button" onClick={onShuffle}>
+                <button className="action-btn" type="button" onClick={onShuffle} disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}>
                   Shuffle
                 </button>
-                <button className="action-btn" type="button" onClick={() => setGame((current) => deselectAll(current))}>
+                <button className="action-btn" type="button" onClick={() => setGame((current) => deselectAll(current))} disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}>
                   Deselect
                 </button>
-                <button className="action-btn" type="button" onClick={onHint} disabled={lifeOfferOpen || celebrating || solveHop.length > 0}>
+                <button className="action-btn" type="button" onClick={onHint} disabled={lifeOfferOpen || celebrating || solveHop.length > 0 || gliding.length > 0}>
                   {hintButtonLabel(game.freeHintsLeft ?? 1, hintsBalance)}
                 </button>
-                <button className="action-btn submit" type="button" onClick={onSubmit} disabled={game.selected.length !== 4 || lifeOfferOpen || celebrating || solveHop.length > 0}>
+                <button className="action-btn submit" type="button" onClick={onSubmit} disabled={game.selected.length !== 4 || lifeOfferOpen || celebrating || solveHop.length > 0 || gliding.length > 0}>
                   Submit
                 </button>
               </div>

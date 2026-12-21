@@ -414,7 +414,7 @@ button { cursor: pointer; }
   padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   overflow: auto;
   background: rgba(15, 23, 42, 0.055);
   border: 1px solid rgba(15, 23, 42, 0.07);
@@ -435,14 +435,18 @@ button { cursor: pointer; }
 .banners { display: flex; flex-direction: column; gap: 6px; }
 
 .banner {
-  min-height: 48px;
+  height: 82px;
+  min-height: 82px;
   border-radius: 14px;
   padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   animation: banner-in 420ms cubic-bezier(.2,.8,.2,1);
 }
 
 .banner.swoop {
-  animation: bannerSwoopIn 300ms cubic-bezier(.18, .9, .22, 1);
+  animation: bannerMerge 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .win-cheer {
@@ -483,6 +487,7 @@ button { cursor: pointer; }
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+  overflow: visible;
 }
 
 .tile {
@@ -541,12 +546,18 @@ button { cursor: pointer; }
 
 .tile.flying { animation: fly-merge 500ms ease forwards; }
 
-.tile.hop,
-.tile.swooping {
+.tile.pop {
+  animation: tilePop 50ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.tile.wave {
+  animation: tilePop 60ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.tile.gliding {
   position: relative;
-  z-index: 4;
-  animation: tileSwoop 320ms cubic-bezier(.18, .84, .22, 1) forwards;
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.42), 0 18px 28px rgba(79, 70, 229, 0.38);
+  z-index: 20;
+  will-change: transform;
 }
 
 .grid.shake .tile.selected { animation: shake 380ms ease; }
@@ -1792,16 +1803,16 @@ button { cursor: pointer; }
   to { opacity: 1; transform: none; }
 }
 
-@keyframes bannerSwoopIn {
-  from { opacity: 0; transform: translateY(22px) scale(0.84); }
-  62% { opacity: 1; transform: translateY(-5px) scale(1.04); }
-  to { opacity: 1; transform: none; }
+@keyframes bannerMerge {
+  from { transform: scale(0.96); }
+  70% { transform: scale(1.02); }
+  to { transform: scale(1); }
 }
 
-@keyframes tileSwoop {
-  0% { transform: translateY(-2px) scale(1); opacity: 1; }
-  32% { transform: translateY(-18px) scale(1.08); opacity: 1; }
-  100% { transform: translateY(-88px) scale(0.72); opacity: 0.2; }
+@keyframes tilePop {
+  0% { transform: translateY(-2px) scale(1); }
+  55% { transform: translateY(-2px) scale(1.04); }
+  100% { transform: translateY(-2px) scale(1); }
 }
 
 .overlay.result-enter {

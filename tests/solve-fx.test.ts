@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { playSolve, unlockAudio } from '../src/game/audio'
 import { createGame, submitGuess, toggleSelect } from '../src/game/engine'
 import { getPuzzleById } from '../src/game/puzzles'
-import { holdBoardForSwoop, SWOOP_MS, swoopWindowMs } from '../src/game/solveFx'
+import { remainingAfterSolve, reorderForSolve, solveLandingOrder } from '../src/game/solveFx'
 class FakeAudioContext {
   state: AudioContextState = 'suspended'
   currentTime = 0
@@ -44,21 +45,58 @@ afterEach(() => {
 })
 
 describe('solve swoop phase', () => {
-  it('keeps the four selected tiles on the board until the swoop finishes', () => {
+  it('glides the solved tiles into the top row and moves displaced tiles into the vacated slots', () => {
     const puzzle = getPuzzleById(1)
     let game = createGame(puzzle, 'swoop')
-    for (const word of puzzle.categories[0].words) game = toggleSelect(game, word)
-    const swooping = holdBoardForSwoop(game)
+    const chosen = [...puzzle.categories[0].words]
+    for (const word of chosen) game = toggleSelect(game, word)
+    const landing = solveLandingOrder(game.remaining, chosen)
+    const reordered = reorderForSolve(game.remaining, chosen)
     const solved = submitGuess(puzzle, game)
 
-    expect(swooping.remaining).toEqual(game.remaining)
-    expect(swooping.selected).toHaveLength(4)
-    expect(swooping.solved).toHaveLength(0)
+    expect(reordered.slice(0, 4)).toEqual(landing)
+    expect(new Set(reordered)).toEqual(new Set(game.remaining))
+    expect(reordered).toHaveLength(16)
+    for (const word of game.remaining.slice(4)) {
+      if (!chosen.includes(word)) expect(reordered).toContain(word)
+    }
+    game.remaining.forEach((word, index) => {
+      if (index >= 4 && !chosen.includes(word)) {
+        expect(reordered[index]).toBe(word)
+      }
+    })
     expect(solved.remaining).toHaveLength(12)
     expect(solved.solved).toHaveLength(1)
-    expect(swoopWindowMs(false)).toBe(SWOOP_MS)
-    expect(SWOOP_MS).toBeGreaterThanOrEqual(380)
-    expect(SWOOP_MS).toBeLessThanOrEqual(450)
+  })
+
+  it('parks solved tiles in the top row and slides displaced tiles into the vacated slots', () => {
+    const remaining = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P']
+    const selected = ['B', 'F', 'G', 'K']
+    expect(solveLandingOrder(remaining, selected)).toEqual(['B', 'F', 'G', 'K'])
+    expect(reorderForSolve(remaining, selected)).toEqual([
+      'B', 'F', 'G', 'K',
+      'E', 'A', 'C', 'H',
+      'I', 'J', 'D', 'L',
+      'M', 'N', 'O', 'P',
+    ])
+    expect(remainingAfterSolve(reorderForSolve(remaining, selected), selected)).toEqual([
+      'E', 'A', 'C', 'H',
+      'I', 'J', 'D', 'L',
+      'M', 'N', 'O', 'P',
+    ])
+  })
+
+  it('uses a measured translate3d glide and an in-place banner merge', () => {
+    const app = readFileSync('src/App.tsx', 'utf8')
+    const css = readFileSync('src/index.css', 'utf8')
+    expect(app).toContain('reorderForSolve')
+    expect(app).toContain('getBoundingClientRect')
+    expect(app).toContain('translate3d')
+    expect(app).toContain('cubic-bezier(0.22, 1, 0.36, 1)')
+    expect(css).toContain('z-index: 20')
+    expect(css).toContain('bannerMerge')
+    expect(css).toContain('height: 82px')
+    expect(css).not.toContain('tileSwoop')
   })
 })
 
