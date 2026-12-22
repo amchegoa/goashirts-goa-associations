@@ -171,6 +171,8 @@ export default function App() {
   const [guestLog, setGuestLog] = useState(boot.guestLog)
   const [showResults, setShowResults] = useState(boot.dailyGame?.status === 'won' || boot.dailyGame?.status === 'lost')
   const [rulesOpen, setRulesOpen] = useState(() => !hasSeenRules())
+  const [rulesPage, setRulesPage] = useState<1 | 2>(1)
+  const [scoringOpen, setScoringOpen] = useState(false)
   const [lastScore, setLastScore] = useState(0)
   const [copied, setCopied] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -1020,6 +1022,12 @@ export default function App() {
     setRulesOpen(false)
   }
 
+  const openRules = () => {
+    setRulesPage(1)
+    setScoringOpen(false)
+    setRulesOpen(true)
+  }
+
   const goNextPuzzle = () => {
     if (!profile) {
       const guestNext = guestNextPlay(mode, puzzle.id)
@@ -1070,7 +1078,7 @@ export default function App() {
                   {profile.coins}
                 </span>
               )}
-              <button className="rules-btn" type="button" onClick={() => setRulesOpen(true)}>
+              <button className="rules-btn" type="button" onClick={openRules}>
                 Rules
               </button>
               <div className="audio-menu">
@@ -1602,73 +1610,85 @@ export default function App() {
 
       {rulesOpen && (
         <div className="overlay rules-overlay" onClick={dismissRules}>
-          <div className="modal rules-modal" onClick={(event) => event.stopPropagation()}>
+          <div
+            className={rulesPage === 2 && scoringOpen ? 'modal rules-modal rules-modal-pages scoring-open' : 'modal rules-modal rules-modal-pages'}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rules-title"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="rules-head">
-              <h2>How to Play</h2>
+              <div>
+                <h2 id="rules-title">{rulesPage === 1 ? 'How to Play' : 'Hints & daily'}</h2>
+                <div className="rules-step">{rulesPage} of 2</div>
+              </div>
               <button className="rules-close" type="button" aria-label="Close rules" onClick={dismissRules}>
                 ×
               </button>
             </div>
-            <div className="rules-body">
-              <p className="rules-lead">Goa Connect from goashirts</p>
-              <section>
-                <h3>Goal</h3>
-                <ul>
-                  <li>Group the 16 Goa words into 4 groups of 4 that share a hidden connection.</li>
-                </ul>
-              </section>
-              <section>
-                <h3>How to play</h3>
-                <ul>
-                  <li>Tap 4 words, then tap Submit.</li>
-                  <li>A correct group locks in and reveals its connection.</li>
-                  <li>Solve all 4 groups to win.</li>
-                </ul>
-              </section>
-              <section className="rules-score">
-                <h3>Scoring, Coins & Fair Play</h3>
-                <ul>
-                  <li><b>Scoring:</b> 400 base pts · +220 bonus for 0 mistakes · −45 per mistake · −20 per hint · streak multiplier up to 1.7× (7-day streak).</li>
-                  <li><b>Coins & Invites:</b> Earn coins from wins and streaks; invite a friend for +50 coins each; spend coins on extra hints or lives.</li>
-                  <li><b>Fair Play:</b> Daily Puzzle resets at midnight IST; one ranked Daily score per device.</li>
-                </ul>
-              </section>
-              <section>
-                <h3>Mistakes</h3>
-                <ul>
-                  <li>You can make 4 mistakes. The 4th wrong guess ends the puzzle.</li>
-                  <li>If 3 of your 4 words belong together, you get One away!</li>
-                </ul>
-              </section>
-              <section>
-                <h3>Buttons</h3>
-                <ul>
-                  <li>Shuffle rearranges the remaining tiles.</li>
-                  <li>Deselect clears your current picks.</li>
-                  <li>Every puzzle includes 1 free hint (resets each puzzle). Extra hints cost 15 coins — earn coins by winning puzzles or inviting friends (+50 coins each).</li>
-                  <li>The first hint names the easiest unsolved group. The next hint highlights 2 tiles from that group.</li>
-                </ul>
-              </section>
-              <section>
-                <h3>Coins & Invites</h3>
-                <ul>
-                  <li>Sign up for +30 free Coins. Invite a friend with your link and you both get +50 after their first puzzle.</li>
-                  <li>Extra Life costs 25 Coins, Extra Hint costs 15, and a Streak Freeze costs 40.</li>
-                </ul>
-              </section>
-              <section>
-                <h3>Levels & Ranks</h3>
-                <ul>
-                  <li>Today’s Daily is the only puzzle that counts for Today’s Board and your streak. It unlocks at midnight IST.</li>
-                  <li>Guests get 3 free puzzles: today’s Daily plus Starter Levels 1 and 2. The other Starter Levels are playable anytime after you sign in. The other 330 puzzles are Daily boards, one per day, with past dailies in the archive.</li>
-                  <li>Win the Daily on consecutive days to grow your streak. A miss or loss resets it.</li>
-                  <li>Sign in to appear on Daily and All-Time Ranks.</li>
-                </ul>
-              </section>
+            <div className="rules-dots" aria-hidden="true">
+              <i className={rulesPage === 1 ? 'on' : ''} />
+              <i className={rulesPage === 2 ? 'on' : ''} />
             </div>
-            <button className="primary-btn" type="button" onClick={dismissRules}>
-              Got it, let’s play
-            </button>
+            <div className="rules-body">
+              {rulesPage === 1 ? (
+                <>
+                  <p className="rules-lead">Find 4 groups of 4 Goan words that belong together.</p>
+                  <ol className="rules-cards">
+                    <li><span className="rules-num">1</span><span>Tap 4 words, then tap Submit.</span></li>
+                    <li><span className="rules-num">2</span><span>A correct group locks in and shows its connection.</span></li>
+                    <li><span className="rules-num">3</span><span>You can make 4 mistakes. The 4th one ends the puzzle.</span></li>
+                    <li><span className="rules-num">4</span><span>If 3 of your 4 words belong together, you’ll see “One away!”</span></li>
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <ol className="rules-cards">
+                    <li><span className="rules-num">1</span><span>Shuffle mixes the tiles. Deselect clears your picks.</span></li>
+                    <li><span className="rules-num">2</span><span>Each puzzle has 1 free hint. Extra hints cost 15 coins.</span></li>
+                    <li><span className="rules-num">3</span><span>Today’s Daily is the one that counts for your streak and ranks.</span></li>
+                    <li><span className="rules-num">4</span><span>Guests can play 3 free puzzles. Sign in to keep going.</span></li>
+                  </ol>
+                  <div className={scoringOpen ? 'rules-scoring open' : 'rules-scoring'}>
+                    <button
+                      className="rules-scoring-toggle"
+                      type="button"
+                      aria-expanded={scoringOpen}
+                      aria-controls="rules-scoring-body"
+                      onClick={() => setScoringOpen((open) => !open)}
+                    >
+                      <span>How scoring works</span>
+                      <span className="rules-scoring-chev" aria-hidden="true">{scoringOpen ? '⌃' : '⌄'}</span>
+                    </button>
+                    {scoringOpen && (
+                      <div className="rules-scoring-body" id="rules-scoring-body">
+                        <div><span>Start</span><b>400 pts</b></div>
+                        <div><span>No mistakes</span><b>+220</b></div>
+                        <div><span>Each mistake</span><b>−45</b></div>
+                        <div><span>Each hint</span><b>−20</b></div>
+                        <div><span>Streak bonus</span><b>up to 1.7×</b></div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+            {rulesPage === 1 ? (
+              <div className="rules-actions">
+                <button className="rules-next" type="button" onClick={() => setRulesPage(2)}>
+                  Next
+                </button>
+              </div>
+            ) : (
+              <div className="rules-actions">
+                <button className="rules-back" type="button" onClick={() => setRulesPage(1)}>
+                  Back
+                </button>
+                <button className="rules-next" type="button" onClick={dismissRules}>
+                  Got it, let’s play
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
