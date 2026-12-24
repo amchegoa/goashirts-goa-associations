@@ -40,6 +40,13 @@ import type {
 
 const { Pool } = pg
 
+// Optional viewer ids are bound to uuid columns; '' or other junk would raise
+// "invalid input syntax for type uuid". Treat anything that isn't a UUID as signed out.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function optionalUuid(value: string | undefined | null): string | undefined {
+  return typeof value === 'string' && UUID_RE.test(value) ? value : undefined
+}
+
 function connectionString(): string | undefined {
   return process.env.DATABASE_URL || process.env.NEON_DATABASE_URL
 }
@@ -754,8 +761,9 @@ export class PgStore {
     }
   }
 
-  private async isFollowingId(followerUserId: string | undefined, followedUserId: string): Promise<boolean> {
-    if (!followerUserId || followerUserId === followedUserId) return false
+  private async isFollowingId(followerUserId: string | undefined, followedUserId: string | undefined): Promise<boolean> {
+    if (!followerUserId || !followedUserId || followerUserId === followedUserId) return false
+    if (!optionalUuid(followerUserId) || !optionalUuid(followedUserId)) return false
     const res = await this.pool.query(
       'SELECT 1 FROM user_follows WHERE follower_user_id = $1 AND followed_user_id = $2',
       [followerUserId, followedUserId],
@@ -802,6 +810,7 @@ export class PgStore {
   }
 
   async listFollowers(targetUserId: string, viewerUserId?: string): Promise<FollowListItem[]> {
+    viewerUserId = optionalUuid(viewerUserId)
     const res = await this.pool.query(
       `SELECT u.id, u.username, u.avatar_id, u.total_score, u.streak_current,
         EXISTS(SELECT 1 FROM user_follows f2 WHERE f2.follower_user_id = $2 AND f2.followed_user_id = u.id) AS is_following,
@@ -824,6 +833,7 @@ export class PgStore {
   }
 
   async listFollowing(targetUserId: string, viewerUserId?: string): Promise<FollowListItem[]> {
+    viewerUserId = optionalUuid(viewerUserId)
     const res = await this.pool.query(
       `SELECT u.id, u.username, u.avatar_id, u.total_score, u.streak_current,
         EXISTS(SELECT 1 FROM user_follows f2 WHERE f2.follower_user_id = $2 AND f2.followed_user_id = u.id) AS is_following,
@@ -846,6 +856,7 @@ export class PgStore {
   }
 
   async searchPlayers(query: string, limit: number, viewerUserId?: string): Promise<PlayerSearchItem[]> {
+    viewerUserId = optionalUuid(viewerUserId)
     const needle = query.trim().replace(/^@+/, '').toLowerCase()
     if (!needle || needle.length > 14) return []
     const escaped = needle.replace(/[%_\\]/g, (ch) => `\\${ch}`)
@@ -873,13 +884,14 @@ export class PgStore {
   }
 
   async publicPlayerProfile(targetUsername: string, istDate: string, viewerUserId?: string): Promise<PublicPlayerProfile | null> {
+    viewerUserId = optionalUuid(viewerUserId)
     const user = await this.findUserByUsername(targetUsername.replace(/^@+/, ''))
     if (!user) return null
     const [details, counts, isFollowing, followsYou, ranks, statsRes] = await Promise.all([
       this.getProfileDetails(user.id),
       this.followCounts(user.id),
       this.isFollowingId(viewerUserId, user.id),
-      this.isFollowingId(user.id, viewerUserId ?? ''),
+      this.isFollowingId(user.id, viewerUserId),
       this.playerRanks(user.id, istDate),
       this.pool.query(
         `SELECT
@@ -923,6 +935,7 @@ export class PgStore {
   }
 
   async leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
+    currentUserId = optionalUuid(currentUserId)
     if (scope === 'following') {
       if (!currentUserId) {
         return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
