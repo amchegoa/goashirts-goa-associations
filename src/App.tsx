@@ -6,7 +6,6 @@ import {
   fetchProfileDetails,
   updateProfileDetails,
   type ProfileDetails,
-  type LeaderboardScope,
   googleSignIn,
   loginAccount,
   logoutAccount,
@@ -19,6 +18,9 @@ import {
   type Profile,
 } from './api'
 import { GoaAvatar } from './components/GoaAvatar'
+import { FollowListSheet } from './components/FollowListSheet'
+import { LeaderboardPanel, type BoardScope } from './components/LeaderboardPanel'
+import { PlayerProfileSheet } from './components/PlayerProfileSheet'
 import { ResultShareCard } from './components/ResultShareCard'
 import { AVATARS, type AvatarId } from './game/avatars'
 import {
@@ -215,8 +217,13 @@ export default function App() {
   const [shareRank, setShareRank] = useState<number | null>(null)
   const [bonusToast, setBonusToast] = useState('')
   const [countdown, setCountdown] = useState(() => formatCountdown(msUntilNextIstMidnight()))
-  const [rankScope, setRankScope] = useState<LeaderboardScope>('daily')
+  const [rankScope, setRankScope] = useState<BoardScope>('daily')
   const [ranks, setRanks] = useState<Awaited<ReturnType<typeof fetchLeaderboard>> | null>(null)
+  const [ranksLoading, setRanksLoading] = useState(false)
+  const [socialCounts, setSocialCounts] = useState<{ id: string; followersCount: number; followingCount: number } | null>(null)
+  const [viewingPlayer, setViewingPlayer] = useState<string | null>(null)
+  const [followListState, setFollowListState] = useState<{ username: string; tab: 'followers' | 'following' } | null>(null)
+  const [socialRefreshKey, setSocialRefreshKey] = useState(0)
   const [solveHop, setSolveHop] = useState<string[]>([])
   const [gliding, setGliding] = useState<string[]>([])
   const [swoopTitle, setSwoopTitle] = useState<string | null>(null)
@@ -303,18 +310,33 @@ export default function App() {
 
   useEffect(() => {
     if (tab !== 'ranks') return
-    void fetchLeaderboard(rankScope)
-      .then(setRanks)
-      .catch(() =>
-        setRanks({
-          scope: rankScope,
-          periodLabel: '',
-          totalPlayers: 0,
-          rows: [],
-          currentUserRank: null,
-        }),
-      )
-  }, [tab, rankScope, profile])
+    let cancelled = false
+    setRanksLoading(true)
+    void fetchLeaderboard(rankScope, 'goa-connect')
+      .then((res) => {
+        if (!cancelled) setRanks(res)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRanks({
+            gameId: 'goa-connect',
+            gameName: 'Goa Connect',
+            scope: rankScope,
+            periodLabel: '',
+            totalPlayers: 0,
+            rows: [],
+            currentUser: null,
+            currentUserRank: null,
+          })
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setRanksLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [tab, rankScope, profile, socialRefreshKey])
 
   useEffect(() => {
     if (!game.toast && !game.shake) return
@@ -846,6 +868,11 @@ export default function App() {
         if (details.bio || !legacy) clearLegacyProfileBio(profileId)
         if (cancelled) return
         setProfileDetailsState({ id: profileId, details })
+        setSocialCounts({
+          id: profileId,
+          followersCount: detailsData.followersCount ?? 0,
+          followingCount: detailsData.followingCount ?? 0,
+        })
         setProfileDetailsStatus('ready')
       })
       .catch(() => {
@@ -854,7 +881,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [profileId, tab])
+  }, [profileId, tab, socialRefreshKey])
 
   const saveProfileEdit = async () => {
     if (!profile) return
@@ -1510,112 +1537,19 @@ export default function App() {
         )}
 
         {tab === 'ranks' && (
-          <section className="panel ranks-panel">
-            <h2>Leaderboard</h2>
-            <div className="rank-tabs" role="tablist" aria-label="Leaderboard period">
-              {(
-                [
-                  ['daily', 'Today'],
-                  ['weekly', 'Week'],
-                  ['monthly', 'Month'],
-                  ['alltime', 'All Time'],
-                ] as const
-              ).map(([scope, label]) => (
-                <button
-                  key={scope}
-                  className={rankScope === scope ? 'active' : ''}
-                  type="button"
-                  role="tab"
-                  aria-selected={rankScope === scope}
-                  onClick={() => setRankScope(scope)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="rank-period">
-              <span>{ranks?.periodLabel || 'Today'}</span>
-              <span className="rank-players">{ranks?.totalPlayers ?? 0} players</span>
-            </div>
-            {profile ? (
-              ranks?.currentUserRank ? (
-              <div className="your-position">
-                <GoaAvatar avatarId={ranks.currentUserRank.avatarId} size={48} />
-                <div className="your-position-copy">
-                  <span className="your-position-kicker">Your Position</span>
-                  <strong>@{ranks.currentUserRank.username}</strong>
-                  <span>
-                    #{ranks.currentUserRank.rank} of {ranks.currentUserRank.totalPlayers} players
-                  </span>
-                  <span>{ranks.currentUserRank.score} pts</span>
-                </div>
-                <div className="your-position-rank">
-                  <b>#{ranks.currentUserRank.rank}</b>
-                  <span>
-                    {ranks.currentUserRank.rank === 1
-                      ? '👑 #1 on the board!'
-                      : `+${ranks.currentUserRank.pointsToNext ?? 1} pts to #${ranks.currentUserRank.rank - 1}`}
-                  </span>
-                </div>
-              </div>
-              ) : null
-            ) : (
-              <div className="your-position guest">
-                <div>
-                  <strong>Lock in your spot</strong>
-                  <span>Sign up to pin your rank on the leaderboard.</span>
-                </div>
-                <button
-                  className="primary-btn"
-                  type="button"
-                  onClick={() => {
-                    setAuthMode('register')
-                    setAuthOpen(true)
-                  }}
-                >
-                  Sign up
-                </button>
-              </div>
-            )}
-            {(ranks?.rows ?? []).some((row) => row.rank <= 3 && row.score > 0) && (
-              <div className="podium" aria-label="Top 3">
-                {[2, 1, 3].map((place) => {
-                  const row = ranks?.rows.find((item) => item.rank === place && item.score > 0)
-                  if (!row) return <div className={`podium-slot place-${place} empty`} key={place} />
-                  return (
-                    <div className={`podium-slot place-${place}${row.isCurrentUser ? ' you' : ''}`} key={row.username}>
-                      {place === 1 && <span className="podium-crown">👑</span>}
-                      {place === 1 && <span className="podium-badge">#1</span>}
-                      <GoaAvatar avatarId={row.avatarId} size={place === 1 ? 56 : 44} />
-                      <strong>@{row.username}</strong>
-                      <span className="score-pill">{row.score} pts</span>
-                      <span className="streak-flame">🔥 {row.streak}</span>
-                      <div className="podium-step">#{place}</div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-            <div className="rank-list">
-              {(ranks?.rows ?? []).filter((row) => row.rank >= 4).length === 0 &&
-                !(ranks?.rows ?? []).some((row) => row.rank <= 3 && row.score > 0) && (
-                  <p>Clear a board to claim a rank.</p>
-                )}
-              {(ranks?.rows ?? [])
-                .filter((row) => row.rank >= 4)
-                .map((row) => (
-                  <div className={`rank-row${row.isCurrentUser ? ' you' : ''}`} key={row.username}>
-                    <b>#{row.rank}</b>
-                    <GoaAvatar avatarId={row.avatarId} size={36} />
-                    <div>
-                      <strong>@{row.username}</strong>
-                      <span>🔥 {row.streak}</span>
-                    </div>
-                    <span className="score-pill">{row.score} pts</span>
-                  </div>
-                ))}
-            </div>
-          </section>
+          <LeaderboardPanel
+            scope={rankScope}
+            onScopeChange={setRankScope}
+            data={ranks}
+            loading={ranksLoading}
+            isSignedIn={Boolean(profile)}
+            onOpenProfile={(username) => setViewingPlayer(username)}
+            onSignInRequest={() => {
+              setAuthMode('register')
+              setAuthOpen(true)
+            }}
+            onFollowChanged={() => setSocialRefreshKey((n) => n + 1)}
+          />
         )}
 
         {tab === 'invite' && (
@@ -1731,10 +1665,29 @@ export default function App() {
                 <div className="profile-identity-text">
                   <strong>{playerName}</strong>
                   {profile ? (
-                    <span className="coins-pill">
-                      <span className="coin-dot" />
-                      {profile.coins} Coins
-                    </span>
+                    <div className="profile-identity-meta">
+                      <span className="coins-pill">
+                        <span className="coin-dot" />
+                        {profile.coins} Coins
+                      </span>
+                      <div className="profile-social-counts">
+                        <button
+                          type="button"
+                          className="social-count-btn"
+                          onClick={() => setFollowListState({ username: profile.username, tab: 'followers' })}
+                        >
+                          <strong>{socialCounts?.id === profile.id ? socialCounts.followersCount : 0}</strong> Followers
+                        </button>
+                        <span className="social-count-sep" aria-hidden="true">·</span>
+                        <button
+                          type="button"
+                          className="social-count-btn"
+                          onClick={() => setFollowListState({ username: profile.username, tab: 'following' })}
+                        >
+                          <strong>{socialCounts?.id === profile.id ? socialCounts.followingCount : 0}</strong> Following
+                        </button>
+                      </div>
+                    </div>
                   ) : (
                     <span className="profile-guest-tag">Guest</span>
                   )}
@@ -1917,6 +1870,43 @@ export default function App() {
             )}
           </div>
         </div>
+      )}
+
+      {viewingPlayer && (
+        <PlayerProfileSheet
+          username={viewingPlayer}
+          isSignedIn={Boolean(profile)}
+          onClose={() => setViewingPlayer(null)}
+          onOpenFollowList={(targetUsername, initialTab) => {
+            setViewingPlayer(null)
+            setFollowListState({ username: targetUsername, tab: initialTab })
+          }}
+          onSignInRequest={() => {
+            setViewingPlayer(null)
+            setAuthMode('register')
+            setAuthOpen(true)
+          }}
+          onFollowChanged={() => setSocialRefreshKey((n) => n + 1)}
+        />
+      )}
+
+      {followListState && (
+        <FollowListSheet
+          username={followListState.username}
+          initialTab={followListState.tab}
+          isSignedIn={Boolean(profile)}
+          onClose={() => setFollowListState(null)}
+          onOpenProfile={(targetUsername) => {
+            setFollowListState(null)
+            setViewingPlayer(targetUsername)
+          }}
+          onSignInRequest={() => {
+            setFollowListState(null)
+            setAuthMode('register')
+            setAuthOpen(true)
+          }}
+          onFollowChanged={() => setSocialRefreshKey((n) => n + 1)}
+        />
       )}
 
       {profileEditOpen && profile && (

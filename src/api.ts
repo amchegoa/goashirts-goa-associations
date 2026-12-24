@@ -171,7 +171,7 @@ export interface ProfileDetails {
 }
 
 export function fetchProfileDetails() {
-  return request<{ details: ProfileDetails }>('/api/profile/details')
+  return request<{ details: ProfileDetails; followersCount: number; followingCount: number }>('/api/profile/details')
 }
 
 export function updateProfileDetails(body: { bio?: string; featuredCards?: string[] }) {
@@ -185,7 +185,8 @@ export function fetchMyCards() {
   return request<{ cards: MintedCard[] }>('/api/cards/me')
 }
 
-export type LeaderboardScope = 'daily' | 'weekly' | 'monthly' | 'alltime'
+export type GameId = 'goa-connect'
+export type LeaderboardScope = 'daily' | 'all' | 'following' | 'weekly' | 'monthly' | 'alltime'
 
 export interface LeaderboardRow {
   rank: number
@@ -193,26 +194,134 @@ export interface LeaderboardRow {
   displayName: string
   score: number
   streak: number
+  solvedCount: number
+  stars: number | null
+  mistakes: number | null
   avatarId: string
   isCurrentUser: boolean
+  isFollowing: boolean
+}
+
+export interface LeaderboardCurrentUser {
+  rank: number
+  score: number
+  streak: number
+  solvedCount: number
+  pointsToNextRank: number | null
+  nextRankUsername: string | null
 }
 
 export interface LeaderboardResponse {
+  gameId: GameId
+  gameName: string
   scope: LeaderboardScope
   periodLabel: string
   totalPlayers: number
   rows: LeaderboardRow[]
+  currentUser: LeaderboardCurrentUser | null
   currentUserRank: {
     rank: number
     totalPlayers: number
     score: number
     pointsToNext: number | null
+    pointsToNextRank: number | null
+    nextRankUsername: string | null
+    solvedCount: number
     username: string
     avatarId: string
     streak: number
   } | null
 }
 
-export function fetchLeaderboard(scope: LeaderboardScope) {
-  return request<LeaderboardResponse>(`/api/leaderboard?scope=${scope}`)
+export function fetchLeaderboard(scope: LeaderboardScope, game: GameId = 'goa-connect') {
+  return request<LeaderboardResponse>(`/api/leaderboard?game=${encodeURIComponent(game)}&scope=${encodeURIComponent(scope)}`)
+}
+
+export interface PlayerSearchResult {
+  username: string
+  avatarId: string
+  totalScore: number
+  streak: number
+  solvedCount: number
+  isFollowing: boolean
+  followsYou: boolean
+  isCurrentUser: boolean
+}
+
+export interface FollowListPlayer {
+  username: string
+  avatarId: string
+  totalScore: number
+  streak: number
+  isFollowing: boolean
+  followsYou: boolean
+  isCurrentUser: boolean
+}
+
+export interface PublicPlayerGameStats {
+  gameId: GameId
+  gameName: string
+  totalScore: number
+  dailyStreak: number
+  solvedCount: number
+  dailyRank: number | null
+  allTimeRank: number | null
+}
+
+export interface PublicPlayerProfile {
+  username: string
+  avatarId: string
+  bio: string
+  followersCount: number
+  followingCount: number
+  isFollowing: boolean
+  followsYou: boolean
+  isMutual: boolean
+  isCurrentUser: boolean
+  games: PublicPlayerGameStats[]
+}
+
+export interface FollowMutationResponse {
+  isFollowing: boolean
+  followsYou: boolean
+  isMutual: boolean
+  followersCount: number
+  followingCount: number
+}
+
+export function searchPlayers(query: string, limit = 15) {
+  return request<{ players: PlayerSearchResult[] }>(
+    `/api/players/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+  )
+}
+
+export function fetchPlayerProfile(username: string) {
+  return request<{ player: PublicPlayerProfile }>(`/api/players/${encodeURIComponent(username)}`)
+}
+
+export function followPlayer(username: string) {
+  return request<FollowMutationResponse>(`/api/players/${encodeURIComponent(username)}/follow`, {
+    method: 'POST',
+  })
+}
+
+export function unfollowPlayer(username: string) {
+  return request<FollowMutationResponse>(`/api/players/${encodeURIComponent(username)}/follow`, {
+    method: 'DELETE',
+  })
+}
+
+export function fetchPlayerFollowers(username: string) {
+  return request<{ players: FollowListPlayer[] }>(`/api/players/${encodeURIComponent(username)}/followers`)
+}
+
+export function fetchPlayerFollowing(username: string) {
+  return request<{ players: FollowListPlayer[] }>(`/api/players/${encodeURIComponent(username)}/following`)
+}
+
+export function reportPlayer(username: string, reason: 'bio' | 'username' | 'other' = 'bio') {
+  return request<{ ok: boolean }>(`/api/players/${encodeURIComponent(username)}/report`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
 }

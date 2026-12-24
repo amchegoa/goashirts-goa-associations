@@ -18,7 +18,7 @@ import {
   verifyPassword,
 } from './auth.ts'
 import { ensureDevice } from './device.ts'
-import { parseLeaderboardScope } from './leaderboard.ts'
+import { parseGameId, parseLeaderboardScope } from './leaderboard.ts'
 import { suggestUsername, verifyGoogleIdToken, type GoogleVerifier } from './google.ts'
 import { LoginLimiter } from './loginLimit.ts'
 import { validateBio, validateFeaturedCards } from '../src/game/profileDetails.ts'
@@ -423,7 +423,15 @@ export function createApp(
       res.status(401).json({ error: 'Sign in to see your profile details.' })
       return
     }
-    res.json({ details: await detailsForOwner(userId) })
+    const [details, counts] = await Promise.all([
+      detailsForOwner(userId),
+      maybe(store.followCounts(userId)),
+    ])
+    res.json({
+      details,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+    })
   })
 
   app.patch('/api/profile/details', async (req, res) => {
@@ -588,9 +596,127 @@ export function createApp(
   })
 
   app.get('/api/leaderboard', async (req, res) => {
+    const parsedGame = parseGameId(req.query.game)
+    if (!parsedGame.ok) {
+      res.status(400).json({ error: parsedGame.error })
+      return
+    }
     const scope = parseLeaderboardScope(req.query.scope)
-    const board = await maybe(store.leaderboard(scope, getISTDateString(), currentUserId(req) ?? undefined))
+    const board = await maybe(
+      store.leaderboard(scope, getISTDateString(), currentUserId(req) ?? undefined, parsedGame.gameId),
+    )
     res.json(board)
+  })
+
+  app.get('/api/players/search', async (req, res) => {
+    const raw = String(req.query.q ?? '').trim().replace(/^@+/, '')
+    if (!raw || raw.length > 14) {
+      res.json({ players: [] })
+      return
+    }
+    const parsedLimit = Number(req.query.limit ?? 15)
+    const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(25, Math.floor(parsedLimit))) : 15
+    const players = await maybe(store.searchPlayers(raw, limit, currentUserId(req) ?? undefined))
+    res.json({ players })
+  })
+
+  app.get('/api/players/:username', async (req, res) => {
+    const targetUsername = String(req.params.username ?? '').trim().replace(/^@+/, '')
+    if (!targetUsername) {
+      res.status(404).json({ error: 'Player not found.' })
+      return
+    }
+    const player = await maybe(
+      store.publicPlayerProfile(targetUsername, getISTDateString(), currentUserId(req) ?? undefined),
+    )
+    if (!player) {
+      res.status(404).json({ error: 'Player not found.' })
+      return
+    }
+    res.json({ player })
+  })
+
+  app.post('/api/players/:username/follow', async (req, res) => {
+    const viewerId = currentUserId(req)
+    if (!viewerId || !(await maybe(store.getUser(viewerId)))) {
+      res.status(401).json({ error: 'Sign in to follow players.' })
+      return
+    }
+    const target = await maybe(store.findUserByUsername(String(req.params.username ?? '').replace(/^@+/, '')))
+    if (!target) {
+      res.status(404).json({ error: 'Player not found.' })
+      return
+    }
+    if (target.id === viewerId) {
+      res.status(400).json({ error: 'You cannot follow yourself.' })
+      return
+    }
+    const result = await maybe(store.followUser(viewerId, target.id))
+    res.json(result)
+  })
+
+  app.delete('/api/players/:username/follow', async (req, res) => {
+    const viewerId = currentUserId(req)
+    if (!viewerId || !(await maybe(store.getUser(viewerId)))) {
+      res.status(401).json({ error: 'Sign in to unfollow players.' })
+      return
+    }
+    const target = await maybe(store.findUserByUsername(String(req.params.username ?? '').replace(/^@+/, '')))
+    if (!target) {
+      res.status(404).json({ error: 'Player not found.' })
+      return
+    }
+    if (target.id === viewerId) {
+      res.status(400).json({ error: 'You cannot unfollow yourself.' })
+      return
+    }
+    const result = await maybe(store.unfollowUser(viewerId, target.id))
+    res.json(result)
+  })
+
+  app.get('/api/players/:username/followers', async (req, res) => {
+    const target = await maybe(store.findUserByUsername(String(req.params.username ?? '').replace(/^@+/, '')))
+    if (!target) {
+      res.status(404).json({ error: 'Player not found.' })
+      return
+    }
+    const players = await maybe(store.listFollowers(target.id, currentUserId(req) ?? undefined))
+    res.json({ players })
+  })
+
+  app.get('/api/players/:username/following', async (req, res) => {
+    const target = await maybe(store.findUserByUsername(String(req.params.username ?? '').replace(/^@+/, '')))
+    if (!target) {
+      res.status(404).json({ error: 'Player not found.' })
+      return
+    }
+    const players = await maybe(store.listFollowing(target.id, currentUserId(req) ?? undefined))
+    res.json({ players })
+  })
+
+  app.post('/api/players/:username/report', async (req, res) => {
+    const viewerId = currentUserId(req)
+    if (!viewerId || !(await maybe(store.getUser(viewerId)))) {
+      res.status(401).json({ error: 'Sign in to report a player.' })
+      return
+    }
+    const target = await maybe(store.findUserByUsername(String(req.params.username ?? '').replace(/^@+/, '')))
+    if (!target) {
+      res.status(404).json({ error: 'Player not found.' })
+      return
+    }
+    if (target.id === viewerId) {
+      res.status(400).json({ error: 'You cannot report yourself.' })
+      return
+    }
+    const rawReason = req.body?.reason
+    const reason = rawReason == null || rawReason === '' ? 'bio' : String(rawReason).trim().toLowerCase()
+    if (reason !== 'bio' && reason !== 'username' && reason !== 'other') {
+      res.status(400).json({ error: 'Choose bio, username, or other.' })
+      return
+    }
+    await maybe(store.reportUser(viewerId, target.id, reason))
+    res.json({ ok: true })
   })
 
   if (options?.serveStatic !== false) {

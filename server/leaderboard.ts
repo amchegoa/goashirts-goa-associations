@@ -1,4 +1,18 @@
-export type LeaderboardScope = 'daily' | 'weekly' | 'monthly' | 'alltime'
+import type { AvatarId } from '../src/game/avatars.ts'
+import type { GameId, LeaderboardPayload, LeaderboardScope } from './types.ts'
+
+export type { GameId, LeaderboardScope }
+
+export const GAMES: Record<GameId, { gameId: GameId; gameName: string }> = {
+  'goa-connect': { gameId: 'goa-connect', gameName: 'Goa Connect' },
+}
+
+export function parseGameId(value: unknown): { ok: true; gameId: GameId } | { ok: false; error: string } {
+  if (value == null || value === '') return { ok: true, gameId: 'goa-connect' }
+  const raw = String(value).trim().toLowerCase()
+  if (raw === 'goa-connect') return { ok: true, gameId: 'goa-connect' }
+  return { ok: false, error: `Unknown game "${raw}".` }
+}
 
 export interface LeaderboardEntry {
   userId: string
@@ -6,23 +20,27 @@ export interface LeaderboardEntry {
   displayName: string
   score: number
   streak: number
+  solvedCount: number
+  stars: number | null
+  mistakes: number | null
+  completedAt: string | null
   holoCount: number
   goldCount: number
-  avatarId: string
-}
-
-export interface CurrentUserRank {
-  rank: number
-  totalPlayers: number
-  score: number
-  pointsToNext: number | null
-  username: string
-  avatarId: string
-  streak: number
+  avatarId: AvatarId
+  isFollowing: boolean
 }
 
 export function parseLeaderboardScope(value: unknown): LeaderboardScope {
-  return value === 'weekly' || value === 'monthly' || value === 'alltime' ? value : 'daily'
+  if (
+    value === 'weekly' ||
+    value === 'monthly' ||
+    value === 'alltime' ||
+    value === 'all' ||
+    value === 'following'
+  ) {
+    return value
+  }
+  return 'daily'
 }
 
 export function addDaysISO(isoDate: string, days: number): string {
@@ -56,6 +74,7 @@ export function leaderboardPeriodLabel(scope: LeaderboardScope, todayIST: string
       timeZone: 'UTC',
     }).format(new Date(`${todayIST}T00:00:00Z`))
   }
+  if (scope === 'following') return 'Following'
   return 'All Time'
 }
 
@@ -65,10 +84,24 @@ export function completionInScope(
   todayIST: string,
 ): boolean {
   if (!completion.ranked) return false
-  if (scope === 'alltime') return true
+  if (scope === 'alltime' || scope === 'all' || scope === 'following') return true
   if (scope === 'daily') return completion.mode === 'daily' && completion.istDate === todayIST
   const start = scope === 'weekly' ? istWeekStart(todayIST) : istMonthStart(todayIST)
   return completion.istDate >= start && completion.istDate <= todayIST
+}
+
+function compareEntries(scope: LeaderboardScope, a: LeaderboardEntry, b: LeaderboardEntry): number {
+  if (b.score !== a.score) return b.score - a.score
+  if (scope === 'daily') {
+    const aMistakes = a.mistakes ?? 99
+    const bMistakes = b.mistakes ?? 99
+    if (aMistakes !== bMistakes) return aMistakes - bMistakes
+    if (a.completedAt && b.completedAt && a.completedAt !== b.completedAt) {
+      return a.completedAt.localeCompare(b.completedAt)
+    }
+    if (b.streak !== a.streak) return b.streak - a.streak
+  }
+  return a.username.localeCompare(b.username)
 }
 
 export function buildLeaderboardPayload(
@@ -76,28 +109,51 @@ export function buildLeaderboardPayload(
   todayIST: string,
   entries: LeaderboardEntry[],
   currentUserId?: string,
-) {
-  const sorted = [...entries].sort((a, b) => b.score - a.score || a.username.localeCompare(b.username))
+  gameId: GameId = 'goa-connect',
+): LeaderboardPayload {
+  const game = GAMES[gameId]
+  const sorted = [...entries].sort((a, b) => compareEntries(scope, a, b))
   const rows = sorted.slice(0, 50).map((entry, index) => ({
     rank: index + 1,
     username: entry.username,
     displayName: entry.displayName,
     score: entry.score,
     streak: entry.streak,
+    solvedCount: entry.solvedCount,
+    stars: scope === 'daily' ? entry.stars : null,
+    mistakes: scope === 'daily' ? entry.mistakes : null,
     holoCount: entry.holoCount,
     goldCount: entry.goldCount,
     avatarId: entry.avatarId,
     isCurrentUser: Boolean(currentUserId && entry.userId === currentUserId),
+    isFollowing: entry.isFollowing,
   }))
   const meIndex = currentUserId ? sorted.findIndex((entry) => entry.userId === currentUserId) : -1
   const me = meIndex >= 0 ? sorted[meIndex] : null
   const above = meIndex > 0 ? sorted[meIndex - 1] : null
-  const currentUserRank: CurrentUserRank | null = me
+  const pointsToNext = me && meIndex > 0 ? Math.max(1, (above?.score ?? me.score) - me.score) : null
+  const nextRankUsername = me && meIndex > 0 ? (above?.username ?? null) : null
+
+  const currentUser = me
+    ? {
+        rank: meIndex + 1,
+        score: me.score,
+        streak: me.streak,
+        solvedCount: me.solvedCount,
+        pointsToNextRank: pointsToNext,
+        nextRankUsername,
+      }
+    : null
+
+  const currentUserRank = me
     ? {
         rank: meIndex + 1,
         totalPlayers: sorted.length,
         score: me.score,
-        pointsToNext: meIndex === 0 ? null : Math.max(1, (above?.score ?? me.score) - me.score),
+        pointsToNext,
+        pointsToNextRank: pointsToNext,
+        nextRankUsername,
+        solvedCount: me.solvedCount,
         username: me.username,
         avatarId: me.avatarId,
         streak: me.streak,
@@ -105,10 +161,13 @@ export function buildLeaderboardPayload(
     : null
 
   return {
+    gameId: game.gameId,
+    gameName: game.gameName,
     scope,
     periodLabel: leaderboardPeriodLabel(scope, todayIST),
     totalPlayers: sorted.length,
     rows,
+    currentUser,
     currentUserRank,
     total: sorted.length,
     me: currentUserRank ? { rank: currentUserRank.rank, score: currentUserRank.score } : null,

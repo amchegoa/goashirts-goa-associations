@@ -2,6 +2,8 @@ import type { CardRarity } from '../src/game/types.ts'
 import type { AvatarId } from '../src/game/avatars.ts'
 import type { CoinSpendItem } from '../src/game/coins.ts'
 
+export type GameId = 'goa-connect'
+
 export interface UserRecord {
   id: string
   email: string
@@ -69,6 +71,22 @@ export interface CoinTransaction {
   createdAt: string
 }
 
+export interface FollowRecord {
+  followerUserId: string
+  followedUserId: string
+  createdAt: string
+}
+
+export type ReportReason = 'bio' | 'username' | 'other'
+
+export interface ReportRecord {
+  id: string
+  reporterUserId: string
+  reportedUserId: string
+  reason: ReportReason
+  createdAt: string
+}
+
 export interface PublicProfile {
   id: string
   email: string
@@ -88,6 +106,58 @@ export interface PublicProfile {
   allTimeTotal: number
 }
 
+export interface PlayerGameStats {
+  gameId: GameId
+  gameName: string
+  totalScore: number
+  dailyStreak: number
+  solvedCount: number
+  dailyRank: number | null
+  allTimeRank: number | null
+}
+
+export interface PublicPlayerProfile {
+  username: string
+  avatarId: AvatarId
+  bio: string
+  followersCount: number
+  followingCount: number
+  isFollowing: boolean
+  followsYou: boolean
+  isMutual: boolean
+  isCurrentUser: boolean
+  games: PlayerGameStats[]
+}
+
+export interface PlayerSearchItem {
+  username: string
+  avatarId: AvatarId
+  totalScore: number
+  streak: number
+  solvedCount: number
+  isFollowing: boolean
+  followsYou: boolean
+  isCurrentUser: boolean
+}
+
+export interface FollowListItem {
+  username: string
+  avatarId: AvatarId
+  totalScore: number
+  streak: number
+  isFollowing: boolean
+  followsYou: boolean
+  isCurrentUser: boolean
+}
+
+export interface FollowMutationResult {
+  isFollowing: boolean
+  followsYou: boolean
+  isMutual: boolean
+  followersCount: number
+  followingCount: number
+}
+
 export interface MintedCardView {
   id: string
   serialNumber: number
@@ -100,7 +170,7 @@ export interface MintedCardView {
   region: string
 }
 
-export type LeaderboardScope = 'daily' | 'weekly' | 'monthly' | 'alltime'
+export type LeaderboardScope = 'daily' | 'weekly' | 'monthly' | 'alltime' | 'all' | 'following'
 
 export interface LeaderboardRow {
   rank: number
@@ -108,10 +178,23 @@ export interface LeaderboardRow {
   displayName: string
   score: number
   streak: number
+  solvedCount: number
+  stars: number | null
+  mistakes: number | null
   holoCount: number
   goldCount: number
   avatarId: AvatarId
   isCurrentUser: boolean
+  isFollowing: boolean
+}
+
+export interface CurrentUserSummary {
+  rank: number
+  score: number
+  streak: number
+  solvedCount: number
+  pointsToNextRank: number | null
+  nextRankUsername: string | null
 }
 
 export interface CurrentUserRank {
@@ -119,16 +202,22 @@ export interface CurrentUserRank {
   totalPlayers: number
   score: number
   pointsToNext: number | null
+  pointsToNextRank: number | null
+  nextRankUsername: string | null
+  solvedCount: number
   username: string
   avatarId: AvatarId
   streak: number
 }
 
 export interface LeaderboardPayload {
+  gameId: GameId
+  gameName: string
   scope: LeaderboardScope
   periodLabel: string
   totalPlayers: number
   rows: LeaderboardRow[]
+  currentUser: CurrentUserSummary | null
   currentUserRank: CurrentUserRank | null
   total: number
   me: { rank: number; score: number } | null

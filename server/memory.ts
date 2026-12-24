@@ -13,7 +13,7 @@ import {
 import { STARTING_HINTS } from '../src/game/types.ts'
 import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
 import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
-import { buildLeaderboardPayload, completionInScope, type LeaderboardScope } from './leaderboard.ts'
+import { buildLeaderboardPayload, completionInScope, GAMES, type GameId, type LeaderboardScope } from './leaderboard.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
 import type { ProfileDetails } from '../src/game/profileDetails.ts'
 import type {
@@ -26,6 +26,13 @@ import type {
   SpendInput,
   SpendResult,
   TransferRecord,
+  FollowListItem,
+  FollowMutationResult,
+  FollowRecord,
+  PlayerSearchItem,
+  PublicPlayerProfile,
+  ReportReason,
+  ReportRecord,
   UserCardRecord,
   UserRecord,
 } from './types.ts'
@@ -53,6 +60,8 @@ export class MemoryStore {
   transfers: TransferRecord[] = []
   coinTransactions: CoinTransaction[] = []
   deviceDailyAttempts = new Map<string, DeviceDailyAttempt>()
+  follows = new Map<string, FollowRecord>()
+  reports: ReportRecord[] = []
   serial = 1
 
   catalog() {
@@ -414,11 +423,204 @@ export class MemoryStore {
     return this.transfers.filter((row) => row.userCardId === userCardId)
   }
 
-  leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string) {
-    const entries = [...this.users.values()].map((user) => {
+  private solvedCountFor(userId: string): number {
+    return new Set(
+      this.completions.filter((row) => row.userId === userId && row.stars > 0).map((row) => row.puzzleId),
+    ).size
+  }
+
+  private isFollowingId(followerUserId: string | undefined, followedUserId: string): boolean {
+    if (!followerUserId || followerUserId === followedUserId) return false
+    return this.follows.has(`${followerUserId}:${followedUserId}`)
+  }
+
+  followCounts(userId: string): { followersCount: number; followingCount: number } {
+    let followersCount = 0
+    let followingCount = 0
+    for (const row of this.follows.values()) {
+      if (row.followedUserId === userId) followersCount += 1
+      if (row.followerUserId === userId) followingCount += 1
+    }
+    return { followersCount, followingCount }
+  }
+
+  followUser(followerUserId: string, followedUserId: string): FollowMutationResult {
+    const key = `${followerUserId}:${followedUserId}`
+    if (!this.follows.has(key)) {
+      this.follows.set(key, {
+        followerUserId,
+        followedUserId,
+        createdAt: new Date().toISOString(),
+      })
+    }
+    const counts = this.followCounts(followedUserId)
+    const followsYou = this.isFollowingId(followedUserId, followerUserId)
+    return {
+      isFollowing: true,
+      followsYou,
+      isMutual: followsYou,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+    }
+  }
+
+  unfollowUser(followerUserId: string, followedUserId: string): FollowMutationResult {
+    this.follows.delete(`${followerUserId}:${followedUserId}`)
+    const counts = this.followCounts(followedUserId)
+    const followsYou = this.isFollowingId(followedUserId, followerUserId)
+    return {
+      isFollowing: false,
+      followsYou,
+      isMutual: false,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+    }
+  }
+
+  listFollowers(targetUserId: string, viewerUserId?: string): FollowListItem[] {
+    const rows = [...this.follows.values()]
+      .filter((row) => row.followedUserId === targetUserId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const out: FollowListItem[] = []
+    for (const row of rows) {
+      const user = this.users.get(row.followerUserId)
+      if (!user) continue
+      out.push({
+        username: user.username,
+        avatarId: user.avatarId,
+        totalScore: user.totalScore,
+        streak: user.streakCurrent,
+        isFollowing: this.isFollowingId(viewerUserId, user.id),
+        followsYou: this.isFollowingId(user.id, viewerUserId ?? ''),
+        isCurrentUser: Boolean(viewerUserId && viewerUserId === user.id),
+      })
+    }
+    return out
+  }
+
+  listFollowing(targetUserId: string, viewerUserId?: string): FollowListItem[] {
+    const rows = [...this.follows.values()]
+      .filter((row) => row.followerUserId === targetUserId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const out: FollowListItem[] = []
+    for (const row of rows) {
+      const user = this.users.get(row.followedUserId)
+      if (!user) continue
+      out.push({
+        username: user.username,
+        avatarId: user.avatarId,
+        totalScore: user.totalScore,
+        streak: user.streakCurrent,
+        isFollowing: this.isFollowingId(viewerUserId, user.id),
+        followsYou: this.isFollowingId(user.id, viewerUserId ?? ''),
+        isCurrentUser: Boolean(viewerUserId && viewerUserId === user.id),
+      })
+    }
+    return out
+  }
+
+  searchPlayers(query: string, limit: number, viewerUserId?: string): PlayerSearchItem[] {
+    const needle = query.trim().replace(/^@+/, '').toLowerCase()
+    if (!needle || needle.length > 14) return []
+    const matches = [...this.users.values()]
+      .filter((user) => user.username.toLowerCase().includes(needle))
+      .sort((a, b) => {
+        const aPrefix = a.username.toLowerCase().startsWith(needle) ? 0 : 1
+        const bPrefix = b.username.toLowerCase().startsWith(needle) ? 0 : 1
+        if (aPrefix !== bPrefix) return aPrefix - bPrefix
+        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore
+        return a.username.localeCompare(b.username)
+      })
+      .slice(0, limit)
+
+    return matches.map((user) => ({
+      username: user.username,
+      avatarId: user.avatarId,
+      totalScore: user.totalScore,
+      streak: user.streakCurrent,
+      solvedCount: this.solvedCountFor(user.id),
+      isFollowing: this.isFollowingId(viewerUserId, user.id),
+      followsYou: this.isFollowingId(user.id, viewerUserId ?? ''),
+      isCurrentUser: Boolean(viewerUserId && viewerUserId === user.id),
+    }))
+  }
+
+  publicPlayerProfile(targetUsername: string, istDate: string, viewerUserId?: string): PublicPlayerProfile | null {
+    const user = this.findUserByUsername(targetUsername.replace(/^@+/, ''))
+    if (!user) return null
+    const details = this.getProfileDetails(user.id)
+    const counts = this.followCounts(user.id)
+    const isFollowing = this.isFollowingId(viewerUserId, user.id)
+    const followsYou = this.isFollowingId(user.id, viewerUserId ?? '')
+    const ranks = this.playerRanks(user.id, istDate)
+    const dailyCompleted = this.completions.some(
+      (row) => row.userId === user.id && row.mode === 'daily' && row.istDate === istDate && row.ranked && row.score > 0,
+    )
+    const game = GAMES['goa-connect']
+    return {
+      username: user.username,
+      avatarId: user.avatarId,
+      bio: details.bio,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+      isFollowing,
+      followsYou,
+      isMutual: isFollowing && followsYou,
+      isCurrentUser: Boolean(viewerUserId && viewerUserId === user.id),
+      games: [
+        {
+          gameId: game.gameId,
+          gameName: game.gameName,
+          totalScore: user.totalScore,
+          dailyStreak: user.streakCurrent,
+          solvedCount: this.solvedCountFor(user.id),
+          dailyRank: dailyCompleted ? ranks.dailyRank : null,
+          allTimeRank: user.totalScore > 0 ? ranks.allTimeRank : null,
+        },
+      ],
+    }
+  }
+
+  reportUser(reporterUserId: string, reportedUserId: string, reason: ReportReason): void {
+    this.reports.push({
+      id: randomUUID(),
+      reporterUserId,
+      reportedUserId,
+      reason,
+      createdAt: new Date().toISOString(),
+    })
+  }
+
+  leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
+    const followedIds = new Set<string>()
+    if (currentUserId) {
+      for (const row of this.follows.values()) {
+        if (row.followerUserId === currentUserId) followedIds.add(row.followedUserId)
+      }
+    }
+
+    if (scope === 'following') {
+      if (!currentUserId || followedIds.size === 0) {
+        return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
+      }
+    }
+
+    const users =
+      scope === 'following' && currentUserId
+        ? [...this.users.values()].filter((user) => user.id === currentUserId || followedIds.has(user.id))
+        : [...this.users.values()]
+
+    const entries = users.map((user) => {
       const owned = this.cards.filter((card) => card.ownerUserId === user.id)
+      const solvedCount = this.solvedCountFor(user.id)
+      const dailyRow =
+        scope === 'daily'
+          ? this.completions.find(
+              (row) => row.userId === user.id && row.mode === 'daily' && row.istDate === istDate && row.ranked,
+            ) ?? null
+          : null
       const periodScore =
-        scope === 'alltime'
+        scope === 'alltime' || scope === 'all' || scope === 'following'
           ? user.totalScore
           : this.completions
               .filter((row) => row.userId === user.id && completionInScope(scope, row, istDate))
@@ -429,11 +631,16 @@ export class MemoryStore {
         displayName: user.displayName,
         score: periodScore,
         streak: user.streakCurrent,
+        solvedCount,
+        stars: dailyRow ? dailyRow.stars : null,
+        mistakes: dailyRow ? dailyRow.mistakes : null,
+        completedAt: dailyRow ? dailyRow.completedAt : null,
         holoCount: owned.filter((card) => card.rarity === 'holo').length,
         goldCount: owned.filter((card) => card.rarity === 'gold').length,
         avatarId: user.avatarId,
+        isFollowing: followedIds.has(user.id),
       }
     })
-    return buildLeaderboardPayload(scope, istDate, entries, currentUserId)
+    return buildLeaderboardPayload(scope, istDate, entries, currentUserId, gameId)
   }
 }

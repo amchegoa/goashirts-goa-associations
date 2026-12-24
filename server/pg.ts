@@ -16,8 +16,10 @@ import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed,
 import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
 import {
   buildLeaderboardPayload,
+  GAMES,
   istMonthStart,
   istWeekStart,
+  type GameId,
   type LeaderboardScope,
 } from './leaderboard.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
@@ -27,6 +29,11 @@ import type {
   CreateUserInput,
   MintedCardView,
   SpendInput,
+  FollowListItem,
+  FollowMutationResult,
+  PlayerSearchItem,
+  PublicPlayerProfile,
+  ReportReason,
   SpendResult,
   UserRecord,
 } from './types.ts'
@@ -143,6 +150,22 @@ export async function migrate(pool: pg.Pool): Promise<void> {
       bio TEXT NOT NULL DEFAULT '',
       showcase JSONB NOT NULL DEFAULT '{}'::jsonb,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS user_follows (
+      follower_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      followed_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (follower_user_id, followed_user_id),
+      CHECK (follower_user_id <> followed_user_id)
+    );
+    CREATE INDEX IF NOT EXISTS user_follows_followed_idx
+      ON user_follows (followed_user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS user_reports (
+      id UUID PRIMARY KEY,
+      reporter_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reported_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `)
 
@@ -718,9 +741,204 @@ export class PgStore {
     return result.rows
   }
 
-  async leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string) {
+  async followCounts(userId: string): Promise<{ followersCount: number; followingCount: number }> {
+    const res = await this.pool.query(
+      `SELECT
+        (SELECT COUNT(*)::int FROM user_follows WHERE followed_user_id = $1) AS followers_count,
+        (SELECT COUNT(*)::int FROM user_follows WHERE follower_user_id = $1) AS following_count`,
+      [userId],
+    )
+    return {
+      followersCount: Number(res.rows[0]?.followers_count ?? 0),
+      followingCount: Number(res.rows[0]?.following_count ?? 0),
+    }
+  }
+
+  private async isFollowingId(followerUserId: string | undefined, followedUserId: string): Promise<boolean> {
+    if (!followerUserId || followerUserId === followedUserId) return false
+    const res = await this.pool.query(
+      'SELECT 1 FROM user_follows WHERE follower_user_id = $1 AND followed_user_id = $2',
+      [followerUserId, followedUserId],
+    )
+    return res.rows.length > 0
+  }
+
+  async followUser(followerUserId: string, followedUserId: string): Promise<FollowMutationResult> {
+    await this.pool.query(
+      `INSERT INTO user_follows (follower_user_id, followed_user_id)
+       VALUES ($1, $2)
+       ON CONFLICT (follower_user_id, followed_user_id) DO NOTHING`,
+      [followerUserId, followedUserId],
+    )
+    const [counts, followsYou] = await Promise.all([
+      this.followCounts(followedUserId),
+      this.isFollowingId(followedUserId, followerUserId),
+    ])
+    return {
+      isFollowing: true,
+      followsYou,
+      isMutual: followsYou,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+    }
+  }
+
+  async unfollowUser(followerUserId: string, followedUserId: string): Promise<FollowMutationResult> {
+    await this.pool.query(
+      'DELETE FROM user_follows WHERE follower_user_id = $1 AND followed_user_id = $2',
+      [followerUserId, followedUserId],
+    )
+    const [counts, followsYou] = await Promise.all([
+      this.followCounts(followedUserId),
+      this.isFollowingId(followedUserId, followerUserId),
+    ])
+    return {
+      isFollowing: false,
+      followsYou,
+      isMutual: false,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+    }
+  }
+
+  async listFollowers(targetUserId: string, viewerUserId?: string): Promise<FollowListItem[]> {
+    const res = await this.pool.query(
+      `SELECT u.id, u.username, u.avatar_id, u.total_score, u.streak_current,
+        EXISTS(SELECT 1 FROM user_follows f2 WHERE f2.follower_user_id = $2 AND f2.followed_user_id = u.id) AS is_following,
+        EXISTS(SELECT 1 FROM user_follows f3 WHERE f3.follower_user_id = u.id AND f3.followed_user_id = $2) AS follows_you
+       FROM user_follows f
+       JOIN users u ON u.id = f.follower_user_id
+       WHERE f.followed_user_id = $1
+       ORDER BY f.created_at DESC`,
+      [targetUserId, viewerUserId ?? null],
+    )
+    return res.rows.map((row) => ({
+      username: String(row.username),
+      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
+      totalScore: Number(row.total_score),
+      streak: Number(row.streak_current),
+      isFollowing: Boolean(viewerUserId && row.is_following),
+      followsYou: Boolean(viewerUserId && row.follows_you),
+      isCurrentUser: Boolean(viewerUserId && String(row.id) === viewerUserId),
+    }))
+  }
+
+  async listFollowing(targetUserId: string, viewerUserId?: string): Promise<FollowListItem[]> {
+    const res = await this.pool.query(
+      `SELECT u.id, u.username, u.avatar_id, u.total_score, u.streak_current,
+        EXISTS(SELECT 1 FROM user_follows f2 WHERE f2.follower_user_id = $2 AND f2.followed_user_id = u.id) AS is_following,
+        EXISTS(SELECT 1 FROM user_follows f3 WHERE f3.follower_user_id = u.id AND f3.followed_user_id = $2) AS follows_you
+       FROM user_follows f
+       JOIN users u ON u.id = f.followed_user_id
+       WHERE f.follower_user_id = $1
+       ORDER BY f.created_at DESC`,
+      [targetUserId, viewerUserId ?? null],
+    )
+    return res.rows.map((row) => ({
+      username: String(row.username),
+      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
+      totalScore: Number(row.total_score),
+      streak: Number(row.streak_current),
+      isFollowing: Boolean(viewerUserId && row.is_following),
+      followsYou: Boolean(viewerUserId && row.follows_you),
+      isCurrentUser: Boolean(viewerUserId && String(row.id) === viewerUserId),
+    }))
+  }
+
+  async searchPlayers(query: string, limit: number, viewerUserId?: string): Promise<PlayerSearchItem[]> {
+    const needle = query.trim().replace(/^@+/, '').toLowerCase()
+    if (!needle || needle.length > 14) return []
+    const escaped = needle.replace(/[%_\\]/g, (ch) => `\\${ch}`)
+    const res = await this.pool.query(
+      `SELECT u.id, u.username, u.avatar_id, u.total_score, u.streak_current,
+        COALESCE((SELECT COUNT(DISTINCT c.puzzle_id)::int FROM puzzle_completions c WHERE c.user_id = u.id AND c.stars > 0), 0) AS solved_count,
+        EXISTS(SELECT 1 FROM user_follows f2 WHERE f2.follower_user_id = $3 AND f2.followed_user_id = u.id) AS is_following,
+        EXISTS(SELECT 1 FROM user_follows f3 WHERE f3.follower_user_id = u.id AND f3.followed_user_id = $3) AS follows_you
+       FROM users u
+       WHERE LOWER(u.username) LIKE $1 ESCAPE '\\'
+       ORDER BY CASE WHEN LOWER(u.username) LIKE $2 ESCAPE '\\' THEN 0 ELSE 1 END, u.total_score DESC, u.username ASC
+       LIMIT $4`,
+      [`%${escaped}%`, `${escaped}%`, viewerUserId ?? null, limit],
+    )
+    return res.rows.map((row) => ({
+      username: String(row.username),
+      avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
+      totalScore: Number(row.total_score),
+      streak: Number(row.streak_current),
+      solvedCount: Number(row.solved_count),
+      isFollowing: Boolean(viewerUserId && row.is_following),
+      followsYou: Boolean(viewerUserId && row.follows_you),
+      isCurrentUser: Boolean(viewerUserId && String(row.id) === viewerUserId),
+    }))
+  }
+
+  async publicPlayerProfile(targetUsername: string, istDate: string, viewerUserId?: string): Promise<PublicPlayerProfile | null> {
+    const user = await this.findUserByUsername(targetUsername.replace(/^@+/, ''))
+    if (!user) return null
+    const [details, counts, isFollowing, followsYou, ranks, statsRes] = await Promise.all([
+      this.getProfileDetails(user.id),
+      this.followCounts(user.id),
+      this.isFollowingId(viewerUserId, user.id),
+      this.isFollowingId(user.id, viewerUserId ?? ''),
+      this.playerRanks(user.id, istDate),
+      this.pool.query(
+        `SELECT
+          COALESCE((SELECT COUNT(DISTINCT puzzle_id)::int FROM puzzle_completions WHERE user_id = $1 AND stars > 0), 0) AS solved_count,
+          EXISTS(SELECT 1 FROM puzzle_completions WHERE user_id = $1 AND mode = 'daily' AND ist_date = $2 AND ranked = TRUE AND score > 0) AS daily_completed`,
+        [user.id, istDate],
+      ),
+    ])
+    const solvedCount = Number(statsRes.rows[0]?.solved_count ?? 0)
+    const dailyCompleted = Boolean(statsRes.rows[0]?.daily_completed)
+    const game = GAMES['goa-connect']
+    return {
+      username: user.username,
+      avatarId: user.avatarId,
+      bio: details.bio,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+      isFollowing,
+      followsYou,
+      isMutual: isFollowing && followsYou,
+      isCurrentUser: Boolean(viewerUserId && viewerUserId === user.id),
+      games: [
+        {
+          gameId: game.gameId,
+          gameName: game.gameName,
+          totalScore: user.totalScore,
+          dailyStreak: user.streakCurrent,
+          solvedCount,
+          dailyRank: dailyCompleted ? ranks.dailyRank : null,
+          allTimeRank: user.totalScore > 0 ? ranks.allTimeRank : null,
+        },
+      ],
+    }
+  }
+
+  async reportUser(reporterUserId: string, reportedUserId: string, reason: ReportReason): Promise<void> {
+    await this.pool.query(
+      'INSERT INTO user_reports (id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4)',
+      [randomUUID(), reporterUserId, reportedUserId, reason],
+    )
+  }
+
+  async leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
+    if (scope === 'following') {
+      if (!currentUserId) {
+        return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
+      }
+      const countRes = await this.pool.query(
+        'SELECT COUNT(*)::int AS count FROM user_follows WHERE follower_user_id = $1',
+        [currentUserId],
+      )
+      if (Number(countRes.rows[0]?.count ?? 0) === 0) {
+        return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
+      }
+    }
+
     const weekStart = istWeekStart(istDate)
     const monthStart = istMonthStart(istDate)
+    const isAllTimeLike = scope === 'alltime' || scope === 'all' || scope === 'following'
     const result = await this.pool.query(
       `SELECT u.id, u.username, u.display_name, u.streak_current, u.total_score, u.avatar_id,
         COALESCE((
@@ -732,35 +950,58 @@ export class PgStore {
           )
         ), 0) AS period_score,
         COALESCE((
+          SELECT COUNT(DISTINCT c.puzzle_id)::int FROM puzzle_completions c
+          WHERE c.user_id = u.id AND c.stars > 0
+        ), 0) AS solved_count,
+        (
+          SELECT c.stars FROM puzzle_completions c
+          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
+          LIMIT 1
+        ) AS daily_stars,
+        (
+          SELECT c.mistakes FROM puzzle_completions c
+          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
+          LIMIT 1
+        ) AS daily_mistakes,
+        (
+          SELECT c.completed_at FROM puzzle_completions c
+          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
+          LIMIT 1
+        ) AS daily_completed_at,
+        COALESCE((
           SELECT COUNT(*) FROM user_cards uc
           WHERE uc.owner_user_id = u.id AND uc.rarity = 'holo'
         ), 0) AS holo_count,
         COALESCE((
           SELECT COUNT(*) FROM user_cards uc
           WHERE uc.owner_user_id = u.id AND uc.rarity = 'gold'
-        ), 0) AS gold_count
+        ), 0) AS gold_count,
+        EXISTS(
+          SELECT 1 FROM user_follows f
+          WHERE f.follower_user_id = $5 AND f.followed_user_id = u.id
+        ) AS is_following
        FROM users u
-       ORDER BY CASE WHEN $2 = 'alltime' THEN u.total_score ELSE COALESCE((
-          SELECT SUM(c.score) FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.ranked = TRUE AND (
-            ($2 = 'daily' AND c.mode = 'daily' AND c.ist_date = $1)
-            OR ($2 = 'weekly' AND c.ist_date >= $3 AND c.ist_date <= $1)
-            OR ($2 = 'monthly' AND c.ist_date >= $4 AND c.ist_date <= $1)
-          )
-        ), 0) END DESC, u.username ASC`,
-      [istDate, scope, weekStart, monthStart],
+       WHERE ($2 <> 'following' OR u.id = $5 OR EXISTS(
+         SELECT 1 FROM user_follows f WHERE f.follower_user_id = $5 AND f.followed_user_id = u.id
+       ))`,
+      [istDate, scope, weekStart, monthStart, currentUserId ?? null],
     )
     const entries = result.rows.map((row) => ({
       userId: String(row.id),
       username: String(row.username),
       displayName: String(row.display_name),
-      score: scope === 'alltime' ? Number(row.total_score) : Number(row.period_score),
+      score: isAllTimeLike ? Number(row.total_score) : Number(row.period_score),
       streak: Number(row.streak_current),
+      solvedCount: Number(row.solved_count),
+      stars: row.daily_stars == null ? null : Number(row.daily_stars),
+      mistakes: row.daily_mistakes == null ? null : Number(row.daily_mistakes),
+      completedAt: row.daily_completed_at ? new Date(row.daily_completed_at as string | Date).toISOString() : null,
       holoCount: Number(row.holo_count),
       goldCount: Number(row.gold_count),
       avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
+      isFollowing: Boolean(currentUserId && row.is_following),
     }))
-    return buildLeaderboardPayload(scope, istDate, entries, currentUserId)
+    return buildLeaderboardPayload(scope, istDate, entries, currentUserId, gameId)
   }
 
   async playerRanks(userId: string, istDate: string) {
