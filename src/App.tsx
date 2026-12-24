@@ -36,6 +36,7 @@ import {
   playSelect,
   playSolve,
   playWin,
+  playOneAway,
   playWrong,
   syncBackgroundMusic,
   unlockAudio,
@@ -64,7 +65,6 @@ import {
 } from './game/daily'
 import {
   applyHint,
-  clearFeedback,
   createGame,
   deselectAll,
   shuffleRemaining,
@@ -107,6 +107,22 @@ import {
   type Puzzle,
 } from './game/types'
 import './index.css'
+
+// True when exactly 3 of the 4 guessed words share a category (the "One away!" near miss).
+function isOneAwayGuess(puzzle: Puzzle, words: readonly string[]): boolean {
+  const counts = new Map<string, number>()
+  for (const word of words) {
+    const category = puzzle.categories.find((item) => (item.words as readonly string[]).includes(word))
+    if (!category) continue
+    counts.set(category.title, (counts.get(category.title) ?? 0) + 1)
+  }
+  return Math.max(0, ...counts.values()) === 3
+}
+
+// Username fields show a fixed light @ prefix, so drop any @ the player types or pastes.
+function stripUsernamePrefix(value: string): string {
+  return value.replace(/^\s*@+/, '')
+}
 
 function tileClass(word: string): string {
   const tokens = word.split(' ').length
@@ -240,6 +256,19 @@ export default function App() {
   const shareMode = mode === 'level' ? 'level' : 'daily'
   const dusk = mode !== 'level' || showResults
   const remainingMistakes = MAX_MISTAKES - game.mistakes
+  // Mistake feedback: the dot that was just spent flashes and drops into its empty slot,
+  // and the "Mistakes left · N" label pulses so the drop is noticed.
+  const prevRemainingMistakesRef = useRef(remainingMistakes)
+  const [mistakeFx, setMistakeFx] = useState<{ lostIndex: number; tick: number } | null>(null)
+  useEffect(() => {
+    const prev = prevRemainingMistakesRef.current
+    prevRemainingMistakesRef.current = remainingMistakes
+    if (remainingMistakes < prev) {
+      setMistakeFx((current) => ({ lostIndex: remainingMistakes, tick: (current?.tick ?? 0) + 1 }))
+    } else if (remainingMistakes > prev) {
+      setMistakeFx(null)
+    }
+  }, [remainingMistakes])
   const completedWins = Object.entries(levels)
     .filter(([, record]) => record.won)
     .map(([id]) => Number(id))
@@ -338,11 +367,53 @@ export default function App() {
     }
   }, [tab, rankScope, profile, socialRefreshKey])
 
+  // Toast visibility and tile shake run on separate timers: the shake stays snappy while
+  // "One away!" (3.2s) and "Not quite — try again" (2.4s) stay up long enough to read.
+  const toastTimerRef = useRef<number | null>(null)
+  const shakeTimerRef = useRef<number | null>(null)
+  const feedbackSeenRef = useRef<{ toast: string | null; shake: boolean; seq: number }>({ toast: null, shake: false, seq: 0 })
+  const [feedbackSeq, setFeedbackSeq] = useState(0)
+  const bumpFeedback = () => setFeedbackSeq((value) => value + 1)
+
   useEffect(() => {
-    if (!game.toast && !game.shake) return
-    const timer = window.setTimeout(() => setGame((current) => clearFeedback(current)), 1400)
-    return () => window.clearTimeout(timer)
-  }, [game.toast, game.shake])
+    const seen = feedbackSeenRef.current
+    const resubmitted = feedbackSeq !== seen.seq
+    const toastChanged = game.toast !== seen.toast
+    const shakeChanged = game.shake !== seen.shake
+    feedbackSeenRef.current = { toast: game.toast, shake: game.shake, seq: feedbackSeq }
+
+    if (toastChanged || resubmitted) {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+      if (game.toast) {
+        const shown = game.toast
+        const duration = shown === 'One away!' ? 3200 : shown === 'Not quite — try again' ? 2400 : 1400
+        toastTimerRef.current = window.setTimeout(() => {
+          toastTimerRef.current = null
+          setGame((current) => (current.toast === shown ? { ...current, toast: null } : current))
+        }, duration)
+      }
+    }
+
+    if (shakeChanged || resubmitted) {
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current)
+      shakeTimerRef.current = null
+      if (game.shake) {
+        shakeTimerRef.current = window.setTimeout(() => {
+          shakeTimerRef.current = null
+          setGame((current) => (current.shake ? { ...current, shake: false } : current))
+        }, 480)
+      }
+    }
+  }, [game.toast, game.shake, feedbackSeq])
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current)
+    },
+    [],
+  )
 
   useLayoutEffect(() => {
     const nextRects = new Map<string, DOMRect>()
@@ -689,7 +760,8 @@ export default function App() {
         commitSolved()
         return
       }
-      playWrong(muted)
+      if (isOneAwayGuess(puzzle, last.words)) playOneAway(muted)
+      else playWrong(muted)
     } else if (next.toast === 'Already guessed') {
       playWrong(muted)
     }
@@ -705,11 +777,13 @@ export default function App() {
         toast: next.toast,
         status: 'playing',
       })
+      bumpFeedback()
       setLifeOfferOpen(true)
       setShopError('')
       return
     }
     setGame(next)
+    bumpFeedback()
     void finishIfNeeded(next)
   }
 
@@ -1336,17 +1410,31 @@ export default function App() {
                 </div>
               </div>
               <div className="mistakes">
-                <span className="mistakes-label">Mistakes left</span>
-                <div className="shells" aria-label={`${remainingMistakes} mistakes remaining`}>
-                  {Array.from({ length: MAX_MISTAKES }, (_, index) => (
-                    <span key={index} className={`shell${index >= remainingMistakes ? ' spent' : ''}`} />
-                  ))}
+                <span
+                  key={mistakeFx ? `mistakes-label-${mistakeFx.tick}` : 'mistakes-label'}
+                  className={`mistakes-label${mistakeFx ? ' hit' : ''}`}
+                >
+                  Mistakes left <span className="mistakes-sep" aria-hidden="true">·</span>{' '}
+                  <b className="mistakes-count">{remainingMistakes}</b>
+                </span>
+                <div className="shells" role="img" aria-label={`${remainingMistakes} mistakes remaining`}>
+                  {Array.from({ length: MAX_MISTAKES }, (_, index) => {
+                    const spent = index >= remainingMistakes
+                    const justLost = spent && mistakeFx !== null && index === mistakeFx.lostIndex
+                    return (
+                      <span
+                        key={justLost ? `lost-${index}-${mistakeFx.tick}` : `dot-${index}`}
+                        className={`shell${spent ? ' spent' : ''}${justLost ? ' just-lost' : ''}`}
+                        aria-hidden="true"
+                      />
+                    )
+                  })}
                 </div>
               </div>
             </section>
 
             <div className="board-shell">
-            <div className="toast-layer" aria-live="polite">
+            <div className="toast-layer" data-near-miss={game.toast === 'One away!' ? 'true' : undefined} aria-live="polite">
               {game.toast && <div className="toast" key={game.toast}>{game.toast}</div>}
               {copied && <div className="toast">Copied!</div>}
               {inviteCopied && <div className="toast">Invite link copied!</div>}
@@ -1947,12 +2035,14 @@ export default function App() {
                 <span aria-hidden="true">@</span>
                 <input
                   value={editUsername}
-                  maxLength={14}
+                  name="username"
+                  autoComplete="username"
+                  maxLength={15}
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
                   onChange={(event) => {
-                    setEditUsername(event.target.value.toLowerCase())
+                    setEditUsername(event.target.value.replace(/^\s*@+/, '').toLowerCase())
                     setEditError('')
                   }}
                 />
@@ -2053,13 +2143,31 @@ export default function App() {
               <>
                 <h2>Pick your @username & avatar</h2>
                 <p>Finish creating your verified Google account for Goa Connect. Use 3–14 lowercase characters (a-z, 0-9, _).</p>
-                <div className="auth-form">
-                  <input
-                    placeholder="@username · 3–14"
-                    maxLength={14}
-                    value={authForm.username}
-                    onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })}
-                  />
+                <form
+                  className="auth-form"
+                  method="post"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void finishGoogle(googleCredential, authForm.username)
+                  }}
+                >
+                  <label className="auth-username-input">
+                    <span aria-hidden="true">@</span>
+                    <input
+                      id="google-username"
+                      name="username"
+                      type="text"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder="username"
+                      aria-label="Username"
+                      maxLength={15}
+                      value={authForm.username}
+                      onChange={(event) => setAuthForm({ ...authForm, username: stripUsernamePrefix(event.target.value) })}
+                    />
+                  </label>
                   <p className="avatar-pick-title">Pick your avatar</p>
                   <div className="avatar-picker named" role="listbox" aria-label="Pick your avatar">
                     {AVATARS.map((avatar) => (
@@ -2075,13 +2183,13 @@ export default function App() {
                       </button>
                     ))}
                   </div>
-                </div>
-                {authError && <p className="auth-error">{authError}</p>}
-                <div className="modal-actions">
-                  <button className="primary-btn" type="button" onClick={() => void finishGoogle(googleCredential, authForm.username)}>
-                    Save and play
-                  </button>
-                </div>
+                  {authError && <p className="auth-error">{authError}</p>}
+                  <div className="modal-actions">
+                    <button className="primary-btn" type="submit">
+                      Save and play
+                    </button>
+                  </div>
+                </form>
               </>
             ) : (
               <>
@@ -2110,20 +2218,60 @@ export default function App() {
                     <div className="auth-divider">or with email</div>
                   </>
                 )}
-                <div className="auth-form">
-                  <input placeholder="Email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} />
+                <form
+                  className="auth-form"
+                  method="post"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void submitAuth()
+                  }}
+                >
+                  <input
+                    id="auth-email"
+                    name="email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="Email"
+                    aria-label="Email"
+                    value={authForm.email}
+                    onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })}
+                  />
                   {authMode === 'register' && (
                     <>
-                      <input
-                        placeholder="@username · 3–14"
-                        maxLength={14}
-                        value={authForm.username}
-                        onChange={(event) => setAuthForm({ ...authForm, username: event.target.value })}
-                      />
+                      <label className="auth-username-input">
+                        <span aria-hidden="true">@</span>
+                        <input
+                          id="auth-username"
+                          name="username"
+                          type="text"
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          placeholder="username"
+                          aria-label="Username"
+                          maxLength={15}
+                          value={authForm.username}
+                          onChange={(event) => setAuthForm({ ...authForm, username: stripUsernamePrefix(event.target.value) })}
+                        />
+                      </label>
                       <p className="auth-hint">3–14 lowercase characters: a-z, 0-9, _</p>
                     </>
                   )}
-                  <input placeholder="Password" type="password" value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} />
+                  <input
+                    id="auth-password"
+                    name="password"
+                    type="password"
+                    autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                    placeholder="Password"
+                    aria-label="Password"
+                    value={authForm.password}
+                    onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })}
+                  />
                   {authMode === 'register' && (
                     <>
                       <p className="avatar-pick-title">Pick your avatar</p>
@@ -2144,16 +2292,16 @@ export default function App() {
                       <p className="auth-hint">You can skip for now and change it later in Profile.</p>
                     </>
                   )}
-                </div>
-                {authError && <p className="auth-error">{authError}</p>}
-                <div className="modal-actions">
-                  <button className="primary-btn" type="button" onClick={() => void submitAuth()}>
-                    {authMode === 'register' ? 'Sign up' : 'Sign in'}
-                  </button>
-                  <button className="ghost-btn" type="button" onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
-                    {authMode === 'register' ? 'Have an account? Sign in' : 'Need an account? Sign up'}
-                  </button>
-                </div>
+                  {authError && <p className="auth-error">{authError}</p>}
+                  <div className="modal-actions">
+                    <button className="primary-btn" type="submit">
+                      {authMode === 'register' ? 'Sign up' : 'Sign in'}
+                    </button>
+                    <button className="ghost-btn" type="button" onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
+                      {authMode === 'register' ? 'Have an account? Sign in' : 'Need an account? Sign up'}
+                    </button>
+                  </div>
+                </form>
               </>
             )}
           </div>

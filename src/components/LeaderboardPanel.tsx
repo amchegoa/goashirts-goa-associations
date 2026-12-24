@@ -167,6 +167,7 @@ export function LeaderboardPanel({
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
         </svg>
+        <span className="lb-search-at" aria-hidden="true">@</span>
         <input
           type="search"
           className="lb-search-input"
@@ -175,9 +176,10 @@ export function LeaderboardPanel({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          placeholder="Search @username"
+          placeholder="username"
           aria-label="Search players by username"
-          onChange={(event) => setQuery(event.target.value)}
+          autoComplete="off"
+          onChange={(event) => setQuery(event.target.value.replace(/^\s*@+/, ''))}
         />
         {query && (
           <button
@@ -269,7 +271,7 @@ export function LeaderboardPanel({
               {isSignedIn ? (
                 <>
                   <strong>Build your Friends board</strong>
-                  <p>Search @username above or tap any player on Today or All-Time to follow them.</p>
+                  <p>Search a username above or tap any player on Today or All-Time to follow them.</p>
                   <button
                     type="button"
                     className="secondary-btn lb-empty-btn"

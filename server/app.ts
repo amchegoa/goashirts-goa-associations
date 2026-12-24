@@ -28,6 +28,8 @@ import type { CoinSpendItem } from '../src/game/coins.ts'
 import type { GuestSyncItem, PublicProfile } from './types.ts'
 
 const COOKIE = 'gs_session'
+// 180 days; refreshed on every /api/auth/me so returning players stay signed in.
+const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 180
 const USERNAME_TAKEN = 'That username is already taken — try another one.'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -60,7 +62,7 @@ export function createApp(
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
-      maxAge: 1000 * 60 * 60 * 24 * 30,
+      maxAge: SESSION_MAX_AGE_MS,
     })
   }
 
@@ -224,8 +226,10 @@ export function createApp(
       })
       return
     }
+    const profile = await profileWithRanks(userId)
+    if (profile) setSession(res, userId)
     res.json({
-      profile: await profileWithRanks(userId),
+      profile,
       googleEnabled: Boolean(googleClientId()),
       googleClientId: googleClientId(),
     })

@@ -130,11 +130,48 @@ function playWinChord(ctx: AudioContext, start: number): void {
   })
 }
 
+// Wrong guess: a short, firm descending "buzz-dunk" (low square + falling tone).
+// Clearly different from the light tile-tap plucks and the rising solve chimes.
 export function playWrong(muted: boolean): void {
   withAudio(muted, (ctx) => {
     const now = ctx.currentTime
-    pluck(ctx, 146.83, now, 0.16, 0.1, 'sine')
-    pluck(ctx, 110, now + 0.04, 0.18, 0.07, 'triangle')
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    const filter = ctx.createBiquadFilter()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(233.08, now)
+    osc.frequency.exponentialRampToValueAtTime(146.83, now + 0.1)
+    osc.frequency.setValueAtTime(155.56, now + 0.12)
+    osc.frequency.exponentialRampToValueAtTime(98, now + 0.3)
+    filter.type = 'lowpass'
+    filter.frequency.setValueAtTime(1400, now)
+    filter.frequency.exponentialRampToValueAtTime(500, now + 0.3)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.exponentialRampToValueAtTime(0.11, now + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.06, now + 0.1)
+    gain.gain.setValueAtTime(0.06, now + 0.12)
+    gain.gain.exponentialRampToValueAtTime(0.1, now + 0.13)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.32)
+    osc.connect(filter)
+    filter.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.34)
+    // Soft low body so it reads on small phone speakers.
+    pluck(ctx, 116.54, now, 0.14, 0.09, 'triangle')
+    pluck(ctx, 82.41, now + 0.12, 0.2, 0.09, 'triangle')
+  })
+}
+
+// "One away!" near miss: two quick rising mid tones a semitone apart (close, but not resolved),
+// distinct from both the mistake buzz and the four-note solve chime.
+export function playOneAway(muted: boolean): void {
+  withAudio(muted, (ctx) => {
+    const now = ctx.currentTime
+    pluck(ctx, 587.33, now, 0.11, 0.1, 'triangle')
+    pluck(ctx, 1174.66, now, 0.07, 0.025, 'sine')
+    pluck(ctx, 622.25, now + 0.12, 0.2, 0.11, 'triangle')
+    pluck(ctx, 1244.5, now + 0.12, 0.12, 0.03, 'sine')
   })
 }
 
