@@ -2482,36 +2482,77 @@ h1, h2, h3, .meta-title, .panel h2, .modal h2, .invite-hero h2, .result-modal h2
   white-space: nowrap;
 }
 
-/* Option B: make room in the header for the chat icon and avatar */
-.chat-btn { width: 36px; }
+/* Header brand lockup restored (goashirts + colourful tile + "Goa Connect").
+   Chat moved into the profile menu, so the header has no chat icon. The
+   right-side controls share one height so they look like one set. */
 
-/* 381-430px (includes 390): keep the "Goa Connect" name, drop the small game
-   tile, and tighten paddings so the name clears the coin pill. */
-@media (min-width: 381px) and (max-width: 430px) {
-  .topbar { padding-left: 6px; padding-right: 6px; }
-  .header-brand { gap: 4px; }
-  .wordmark img { max-width: 62px; }
-  .header-game img { display: none; }
-  .header-actions { gap: 2px; }
-  .header-actions .icon-btn { width: 34px; padding-left: 0; padding-right: 0; }
-  .chat-btn { width: 34px; }
-  .avatar-btn { width: 36px; height: 36px; }
-  .header-actions .rules-btn { padding-left: 6px; padding-right: 6px; }
-  .header-actions .coins-pill { padding-left: 5px; padding-right: 5px; }
+.topbar { padding-left: 4px; padding-right: 0; }
+.header { gap: 2px; }
+.header-actions { gap: 1px; }
+
+/* One size for every header control: 34px tall (32px on phones 389px and narrower). */
+.header-actions .coins-pill { height: 34px; min-height: 34px; padding: 0 3px 0 2px; gap: 2px; }
+.header-actions .rules-btn { height: 34px; min-height: 34px; padding: 0 5px; }
+.header-actions .audio-menu .icon-btn { width: 34px; height: 34px; min-height: 34px; padding: 0; }
+.avatar-btn { width: 34px; height: 34px; }
+.avatar-btn .goa-avatar { width: 26px !important; height: 26px !important; }
+.header-signin { height: 34px; min-height: 34px; padding: 0 10px; }
+
+/* 430px and wider: a little more breathing room inside the pills. */
+@media (min-width: 430px) {
+  .header-actions { gap: 3px; }
+  .header-actions .coins-pill { padding: 0 7px 0 5px; gap: 4px; }
+  .header-actions .rules-btn { padding: 0 10px; }
 }
 
-/* 341-380px (includes 360): the name does not fit beside the coin pill and
-   avatar, so show the small game tile only. */
-@media (max-width: 380px) {
-  .header-game span { display: none; }
+/* 389px and narrower: 32px controls and tighter pills so 5-digit coin
+   balances still clear "Goa Connect". */
+@media (max-width: 389px) {
+  .header-actions .coins-pill, .header-actions .rules-btn, .header-signin { height: 32px; min-height: 32px; }
+  .header-actions .audio-menu .icon-btn { width: 32px; height: 32px; min-height: 32px; }
+  .avatar-btn { width: 32px; height: 32px; }
+  .avatar-btn .goa-avatar { width: 24px !important; height: 24px !important; }
+  .header-actions .coins-pill { padding: 0 2px 0 1px; gap: 2px; }
+  .header-actions .rules-btn { padding: 0 4px; }
 }
 
-/* At 341-380px the small game tile ends up almost touching the coin pill when
-   signed in, so drop it and keep the goashirts logo only. */
-
-/* 340px and narrower (includes 320): goashirts logo only. */
+/* 340px and narrower (includes 320): tighten spacing only (name size unchanged)
+   so "Goa Crossword" clears a 5-digit coin balance. */
 @media (max-width: 340px) {
-  .header-game { display: none; }
+  .topbar { padding-left: 2px; }
+  .header-brand { gap: 3px; }
+  .header { gap: 1px; }
+  .header-actions { gap: 0; }
+  .header-actions .rules-btn { padding: 0 3px; }
+}
+
+/* 381px and wider (tile shown): longer game names such as "Goa Crossword"
+   and "Goa Word Trip" get a slightly smaller name so 5-digit coin balances
+   still clear it. "Goa Connect" keeps its restored size. */
+@media (min-width: 381px) {
+  .header-game span[data-long] { font-size: 9.5px; letter-spacing: -0.1px; }
+}
+@media (min-width: 381px) and (max-width: 429px) {
+  .header-game:has(span[data-long]) img { width: 20px; height: 20px; }
+}
+
+.profile-dropdown { min-width: 176px; }
+.profile-dropdown .profile-dropdown-chat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.profile-dropdown-chat svg { flex: 0 0 auto; color: #475569; }
+.profile-dropdown-soon {
+  margin: -2px 4px 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .tabbar {
@@ -2527,3 +2568,8 @@ h1, h2, h3, .meta-title, .panel h2, .modal h2, .invite-hero h2, .result-modal h2
   .tabbar button { font-size: 12px; padding: 0 2px; }
   .tabbar button:nth-child(2) { font-size: 12px; }
 }
+
+/* Profile picture fills the whole circle: no white ring or padding.
+   The dark outline stays so it still reads as a button. */
+.avatar-btn { padding: 0; border: 0; overflow: hidden; background: transparent; }
+.avatar-btn .goa-avatar { width: 100% !important; height: 100% !important; box-shadow: none; }

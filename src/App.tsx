@@ -150,6 +150,7 @@ export default function App() {
   const [musicOn, setMusicOn] = useState(() => loadMusicEnabled())
   const [audioMenuOpen, setAudioMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [chatSoon, setChatSoon] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement | null>(null)
   const [avatarPromptOpen, setAvatarPromptOpen] = useState(false)
   const [referralSummary, setReferralSummary] = useState({ friendsInvited: 0, coinsEarned: 0 })
@@ -1122,16 +1123,6 @@ export default function App() {
                   </div>
                 )}
               </div>
-              <button
-                className="icon-btn chat-btn"
-                type="button"
-                aria-label="Game chat (coming soon)"
-                title="Game chat (coming soon)"
-              >
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12a8 8 0 0 1-8 8H8l-4 3v-4.5A8 8 0 1 1 21 12z" />
-                </svg>
-              </button>
               {!profile && (
                 <button className="account-btn header-signin" type="button" onClick={() => setAuthOpen(true)}>
                   Sign in
@@ -1147,7 +1138,7 @@ export default function App() {
                     aria-expanded={profileMenuOpen}
                     onClick={() => {
                       setAudioMenuOpen(false)
-                      setProfileMenuOpen((value) => !value)
+                      setProfileMenuOpen((value) => { setChatSoon(false); return !value })
                     }}
                   >
                     <GoaAvatar avatarId={profile.avatarId} size={32} />
@@ -1165,6 +1156,23 @@ export default function App() {
                       >
                         Profile
                       </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="profile-dropdown-chat"
+                        aria-expanded={chatSoon}
+                        onClick={() => setChatSoon((value) => !value)}
+                      >
+                        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 12a8 8 0 0 1-8 8H8l-4 3v-4.5A8 8 0 1 1 21 12z" />
+                        </svg>
+                        <span>Chat</span>
+                      </button>
+                      {chatSoon && (
+                        <p className="profile-dropdown-soon" role="status">
+                          Game chat is coming soon
+                        </p>
+                      )}
                       <button
                         type="button"
                         role="menuitem"

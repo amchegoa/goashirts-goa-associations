@@ -8,14 +8,24 @@ describe('option B: top-right profile avatar', () => {
     expect(app).not.toContain('account-pill')
   })
 
-  it('puts a chat placeholder and the avatar at the far right of the header', () => {
-    const chat = app.indexOf('className="icon-btn chat-btn"')
-    const avatar = app.indexOf('className="avatar-btn"')
-    const headerEnd = app.indexOf('</header>')
-    expect(chat).toBeGreaterThan(-1)
-    expect(avatar).toBeGreaterThan(chat)
-    expect(headerEnd).toBeGreaterThan(avatar)
-    expect(app).toContain('Game chat (coming soon)')
+  it('keeps the chat icon out of the header and the avatar at the far right', () => {
+    const header = app.slice(0, app.indexOf('</header>'))
+    expect(header).not.toContain('chat-btn')
+    const avatar = header.indexOf('className="avatar-btn"')
+    expect(avatar).toBeGreaterThan(-1)
+  })
+
+  it('puts Chat between Profile and Sign out in the profile menu, with a coming-soon note', () => {
+    const menu = app.indexOf('className="profile-dropdown"')
+    const menuBlock = app.slice(menu, app.indexOf('</div>', app.indexOf('Sign out', menu)))
+    const profile = menuBlock.indexOf(">\n                        Profile")
+    const chat = menuBlock.indexOf('profile-dropdown-chat')
+    const signout = menuBlock.indexOf('profile-dropdown-signout')
+    expect(profile).toBeGreaterThan(-1)
+    expect(chat).toBeGreaterThan(profile)
+    expect(signout).toBeGreaterThan(chat)
+    expect(menuBlock).toContain('Game chat is coming soon')
+    expect(menuBlock).toContain('setChatSoon')
   })
 
   it('opens a menu from the avatar instead of signing out', () => {
