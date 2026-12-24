@@ -2364,3 +2364,166 @@ h1, h2, h3, .meta-title, .panel h2, .modal h2, .invite-hero h2, .result-modal h2
 .rules-modal-pages.scoring-open .rules-scoring-body { padding-bottom: 8px; }
 .rules-modal-pages.scoring-open .rules-scoring-body div { padding: 5px 0; }
 .rules-modal-pages.scoring-open .rules-actions { margin-top: 14px; }
+
+/* Option B: avatar in the top-right header, chat placeholder */
+.header-signin {
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.chat-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  color: var(--ink);
+}
+
+/* The unread dot stays hidden until game chat exists. */
+
+.profile-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--ink), 0 4px 10px rgba(15, 23, 42, 0.12);
+  cursor: pointer;
+}
+
+.avatar-btn .goa-avatar {
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.profile-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: 160px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-dropdown-name {
+  margin: 0;
+  padding: 6px 10px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #64748b;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-dropdown button {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0 10px;
+  min-height: 42px;
+  border-radius: 10px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.profile-dropdown button:hover,
+.profile-dropdown button:focus-visible {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.profile-dropdown .profile-dropdown-signout {
+  color: #b91c1c;
+}
+
+.signout-btn {
+  margin-top: 4px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.profile-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-head h2 {
+  margin: 0;
+}
+
+.profile-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.tabbar button {
+  white-space: nowrap;
+}
+
+/* Option B: make room in the header for the chat icon and avatar */
+.chat-btn { width: 36px; }
+
+/* 381-430px (includes 390): keep the "Goa Connect" name, drop the small game
+   tile, and tighten paddings so the name clears the coin pill. */
+@media (min-width: 381px) and (max-width: 430px) {
+  .topbar { padding-left: 6px; padding-right: 6px; }
+  .header-brand { gap: 4px; }
+  .wordmark img { max-width: 62px; }
+  .header-game img { display: none; }
+  .header-actions { gap: 2px; }
+  .header-actions .icon-btn { width: 34px; padding-left: 0; padding-right: 0; }
+  .chat-btn { width: 34px; }
+  .avatar-btn { width: 36px; height: 36px; }
+  .header-actions .rules-btn { padding-left: 6px; padding-right: 6px; }
+  .header-actions .coins-pill { padding-left: 5px; padding-right: 5px; }
+}
+
+/* 341-380px (includes 360): the name does not fit beside the coin pill and
+   avatar, so show the small game tile only. */
+@media (max-width: 380px) {
+  .header-game span { display: none; }
+}
+
+/* At 341-380px the small game tile ends up almost touching the coin pill when
+   signed in, so drop it and keep the goashirts logo only. */
+
+/* 340px and narrower (includes 320): goashirts logo only. */
+@media (max-width: 340px) {
+  .header-game { display: none; }
+}
+
+.tabbar {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 0.85fr);
+  gap: 4px;
+}
+
+.tabbar button:nth-child(2) {
+  font-size: 12.5px;
+}
+
+@media (max-width: 340px) {
+  .tabbar button { font-size: 12px; padding: 0 2px; }
+  .tabbar button:nth-child(2) { font-size: 12px; }
+}

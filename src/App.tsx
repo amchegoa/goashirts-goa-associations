@@ -149,6 +149,8 @@ export default function App() {
   const [muted, setMuted] = useState(() => !loadSfxEnabled(boot.muted))
   const [musicOn, setMusicOn] = useState(() => loadMusicEnabled())
   const [audioMenuOpen, setAudioMenuOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const profileMenuRef = useRef<HTMLDivElement | null>(null)
   const [avatarPromptOpen, setAvatarPromptOpen] = useState(false)
   const [referralSummary, setReferralSummary] = useState({ friendsInvited: 0, coinsEarned: 0 })
   const musicStartedRef = useRef(false)
@@ -262,6 +264,22 @@ export default function App() {
     const timer = window.setInterval(tick, 1000)
     return () => window.clearInterval(timer)
   }, [showResults, mode])
+
+  useEffect(() => {
+    if (!profileMenuOpen) return
+    const onPointer = (event: PointerEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) setProfileMenuOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setProfileMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [profileMenuOpen])
 
   useEffect(() => {
     if (tab !== 'ranks') return
@@ -1104,23 +1122,70 @@ export default function App() {
                   </div>
                 )}
               </div>
+              <button
+                className="icon-btn chat-btn"
+                type="button"
+                aria-label="Game chat (coming soon)"
+                title="Game chat (coming soon)"
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12a8 8 0 0 1-8 8H8l-4 3v-4.5A8 8 0 1 1 21 12z" />
+                </svg>
+              </button>
               {!profile && (
-                <button className="account-btn" type="button" onClick={() => setAuthOpen(true)}>
+                <button className="account-btn header-signin" type="button" onClick={() => setAuthOpen(true)}>
                   Sign in
                 </button>
               )}
+              {profile && (
+                <div className="profile-menu" ref={profileMenuRef}>
+                  <button
+                    className="avatar-btn"
+                    type="button"
+                    aria-label={`Account menu for @${profile.username}`}
+                    aria-haspopup="menu"
+                    aria-expanded={profileMenuOpen}
+                    onClick={() => {
+                      setAudioMenuOpen(false)
+                      setProfileMenuOpen((value) => !value)
+                    }}
+                  >
+                    <GoaAvatar avatarId={profile.avatarId} size={32} />
+                  </button>
+                  {profileMenuOpen && (
+                    <div className="profile-dropdown" role="menu" aria-label="Account">
+                      <p className="profile-dropdown-name">@{profile.username}</p>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileMenuOpen(false)
+                          setTab('profile')
+                        }}
+                      >
+                        Profile
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="profile-dropdown-signout"
+                        onClick={() => {
+                          setProfileMenuOpen(false)
+                          void logoutAccount().then(() => {
+                            setProfile(null)
+                            setShareRank(null)
+                            setTab((current) => (current === 'profile' ? 'play' : current))
+                          })
+                        }}
+                      >
+                        Sign out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
-          {profile && (
-            <button
-              className="account-btn account-pill"
-              type="button"
-              onClick={() => void logoutAccount().then(() => { setProfile(null); setShareRank(null) })}
-            >
-              <GoaAvatar avatarId={profile.avatarId} size={28} />
-              <span className="account-name">@{profile.username}</span>
-            </button>
-          )}
         </header>
 
         {tab === 'play' && (
@@ -1530,6 +1595,19 @@ export default function App() {
               <p>Swipe letters across coastal stages</p>
             </article>
 
+            <article className="install-card">
+              <h3>Install on Home Screen</h3>
+              <p>iPhone: tap Share, then Add to Home Screen. Android: open the browser menu and tap Install app. One tap later opens today’s puzzle.</p>
+            </article>
+          </section>
+        )}
+
+        {tab === 'profile' && (
+          <section className="panel profile-panel">
+            <div className="profile-head">
+              <h2>Profile</h2>
+              {!profile && <p>You're playing as a guest. Sign in to save your score, streak and coins.</p>}
+            </div>
             <div className="hub-player">
               <div className="hub-player-head">
                 <GoaAvatar avatarId={profile?.avatarId ?? 'crab'} size={48} />
@@ -1563,6 +1641,18 @@ export default function App() {
                 <div className="stat"><b>{solvedCount}</b><span>Solved</span></div>
               </div>
               <div className="hub-actions">
+                {!profile && (
+                  <button
+                    className="secondary-btn profile-signin-btn"
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('register')
+                      setAuthOpen(true)
+                    }}
+                  >
+                    Sign In / Create Account
+                  </button>
+                )}
                 <button className="primary-btn" type="button" onClick={() => setTab('invite')}>
                   Invite (+50 Coins)
                 </button>
@@ -1570,21 +1660,31 @@ export default function App() {
                   Buy Streak Freeze · {STREAK_FREEZE_COST} Coins
                 </button>
                 {profile && <p className="freeze-count">Streak Freezes: {profile.streakFreezes}</p>}
-                {shopError && tab === 'games' && <p className="auth-error">{shopError}</p>}
+                {profile && (
+                  <button
+                    className="ghost-btn signout-btn"
+                    type="button"
+                    onClick={() =>
+                      void logoutAccount().then(() => {
+                        setProfile(null)
+                        setShareRank(null)
+                        setTab('play')
+                      })
+                    }
+                  >
+                    Sign out
+                  </button>
+                )}
+                {shopError && <p className="auth-error">{shopError}</p>}
               </div>
             </div>
-
-            <article className="install-card">
-              <h3>Install on Home Screen</h3>
-              <p>iPhone: tap Share, then Add to Home Screen. Android: open the browser menu and tap Install app. One tap later opens today’s puzzle.</p>
-            </article>
           </section>
         )}
 
         <nav className="tabbar">
           {([
             ['play', 'Play'],
-            ['ranks', 'Ranks'],
+            ['ranks', 'Leaderboard'],
             ['invite', 'Invite'],
             ['games', 'Games'],
           ] as const).map(([id, label]) => (

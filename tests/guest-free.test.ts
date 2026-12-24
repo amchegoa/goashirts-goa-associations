@@ -37,8 +37,10 @@ describe('guest free puzzles', () => {
     const app = readFileSync('src/App.tsx', 'utf8')
     expect(app).toContain('aria-label="Close sign in"')
     expect(app).toContain('Loved those 3 puzzles?')
-    const hub = app.slice(app.indexOf('games-hub'))
-    expect(hub.indexOf('game-card live')).toBeLessThan(hub.indexOf('hub-player'))
-    expect(hub.indexOf('hub-player')).toBeLessThan(hub.indexOf('install-card'))
+    const hub = app.slice(app.indexOf('games-hub'), app.indexOf("{tab === 'profile' && ("))
+    expect(hub.indexOf('game-card live')).toBeGreaterThan(-1)
+    expect(hub.indexOf('game-card live')).toBeLessThan(hub.indexOf('install-card'))
+    // The player profile card now lives on the Profile page, not the Games tab.
+    expect(hub).not.toContain('hub-player')
   })
 })

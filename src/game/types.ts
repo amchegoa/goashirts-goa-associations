@@ -6,7 +6,7 @@ export type PlayMode = 'daily' | 'level' | 'archive'
 
 export type CardRarity = 'common' | 'holo' | 'gold'
 
-export type AppTab = 'play' | 'levels' | 'ranks' | 'invite' | 'games'
+export type AppTab = 'play' | 'levels' | 'ranks' | 'invite' | 'profile' | 'games'
 
 export type DifficultyGrade = 'Easy' | 'Moderate' | 'Difficult'
 
