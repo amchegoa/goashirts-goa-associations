@@ -24,9 +24,12 @@ import { PlayerProfileSheet } from './components/PlayerProfileSheet'
 import { ResultShareCard } from './components/ResultShareCard'
 import { AVATARS, type AvatarId } from './game/avatars'
 import {
+  DAILY_WIN_COINS,
   EXTRA_HINT_COST,
   EXTRA_LIFE_COST,
   inviteUrl,
+  PERFECT_DAILY_COINS,
+  REFERRAL_COINS,
   MAX_EXTRA_LIVES,
   PENDING_REF_KEY,
   STREAK_FREEZE_COST,
@@ -179,6 +182,7 @@ export default function App() {
   const [musicOn, setMusicOn] = useState(() => loadMusicEnabled())
   const [audioMenuOpen, setAudioMenuOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [coinsOpen, setCoinsOpen] = useState(false)
   const [chatSoon, setChatSoon] = useState(false)
   const profileMenuRef = useRef<HTMLDivElement | null>(null)
   const [avatarPromptOpen, setAvatarPromptOpen] = useState(false)
@@ -322,12 +326,24 @@ export default function App() {
   }, [showResults, mode])
 
   useEffect(() => {
+    if (!coinsOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCoinsOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [coinsOpen])
+
+  useEffect(() => {
     if (!profileMenuOpen) return
     const onPointer = (event: PointerEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) setProfileMenuOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setProfileMenuOpen(false)
+      if (event.key === 'Escape') {
+        setProfileMenuOpen(false)
+        setCoinsOpen(false)
+      }
     }
     document.addEventListener('pointerdown', onPointer)
     document.addEventListener('keydown', onKey)
@@ -908,7 +924,7 @@ export default function App() {
       const result = await spendCoins({ item: 'streak_freeze' })
       setProfile(result.profile)
     } catch (error) {
-      setShopError(error instanceof Error ? error.message : 'Could not buy a streak freeze')
+      setShopError(error instanceof Error ? error.message : 'Could not save your streak')
     }
   }
 
@@ -1269,6 +1285,8 @@ export default function App() {
   }
 
   const playerName = profile ? `@${profile.username}` : '@guest'
+  // Games and Invite are platform-level tabs, so they show only the goashirts wordmark.
+  const gameHeader = tab !== 'games' && tab !== 'invite'
   const profileDetails = profile && profileDetailsState?.id === profile.id ? profileDetailsState.details : null
   const profileBio = profileDetails?.bio ?? ''
 
@@ -1285,21 +1303,36 @@ export default function App() {
               <a className="wordmark" href="https://goashirts.com" target="_blank" rel="noreferrer">
                 <img src="/goashirts-logo.png" alt="goashirts" />
               </a>
-              <span className="header-game">
-                <img src="/logos/goa-grid.png?v=1" alt="" />
-                <span>Goa Connect</span>
-              </span>
+              {gameHeader && (
+                <span className="header-game">
+                  <img src="/logos/goa-grid.png?v=1" alt="" />
+                  <span>Goa Connect</span>
+                </span>
+              )}
             </div>
             <div className="header-actions">
               {profile && (
-                <span className="coins-pill" aria-label={`${profile.coins} coins`}>
+                <button
+                  className="coins-pill"
+                  type="button"
+                  aria-label={`${profile.coins} coins. See what coins are for`}
+                  aria-haspopup="dialog"
+                  aria-expanded={coinsOpen}
+                  onClick={() => {
+                    setAudioMenuOpen(false)
+                    setProfileMenuOpen(false)
+                    setCoinsOpen(true)
+                  }}
+                >
                   <span className="coin-dot" />
                   {profile.coins}
-                </span>
+                </button>
               )}
-              <button className="rules-btn" type="button" onClick={openRules}>
-                Rules
-              </button>
+              {gameHeader && (
+                <button className="rules-btn" type="button" onClick={openRules}>
+                  Rules
+                </button>
+              )}
               <div className="audio-menu">
                 <button
                   className="icon-btn"
@@ -1644,9 +1677,8 @@ export default function App() {
           <section className="panel invite-panel">
             <div className="invite-hero">
               <p className="invite-kicker">Invite reward</p>
-              <h2>Invite a friend — Both get +50 coins</h2>
-              <p>When your friend joins with your link and plays their first game, you both get +50 coins.</p>
-              <p>Same-device and same-network signups still play normally, and those invite coins stay blocked.</p>
+              <h2>Invite friends, get {REFERRAL_COINS} coins</h2>
+              <p>When a friend joins with your link and finishes their first puzzle, you both get {REFERRAL_COINS} coins.</p>
             </div>
             {profile ? (
               <>
@@ -1654,13 +1686,15 @@ export default function App() {
                   <div><b>{referralSummary.friendsInvited}</b><span>Friends invited</span></div>
                   <div><b>{referralSummary.coinsEarned}</b><span>Coins earned</span></div>
                 </div>
-                <p className="invite-link">{inviteUrl(profile.username)}</p>
-                <button className="primary-btn" type="button" onClick={() => shareInviteWhatsApp()}>
-                  Share on WhatsApp
-                </button>
-                <button className="secondary-btn" type="button" onClick={() => void copyInviteLink()}>
-                  {inviteCopied ? 'Invite link copied!' : 'Copy Invite Link'}
-                </button>
+                <div className="invite-actions">
+                  <p className="invite-link">{inviteUrl(profile.username)}</p>
+                  <button className="primary-btn" type="button" onClick={() => shareInviteWhatsApp()}>
+                    Share on WhatsApp
+                  </button>
+                  <button className="secondary-btn" type="button" onClick={() => void copyInviteLink()}>
+                    {inviteCopied ? 'Link copied!' : 'Copy link'}
+                  </button>
+                </div>
               </>
             ) : (
               <button
@@ -1674,7 +1708,10 @@ export default function App() {
                 Sign In / Claim Username
               </button>
             )}
-            <p className="invite-foot">Share your link after a win — both of you earn coins when they finish their first game.</p>
+            <div className="coin-uses-card">
+              <h3>What coins are for</h3>
+              <CoinUsesList />
+            </div>
           </section>
         )}
 
@@ -1703,25 +1740,15 @@ export default function App() {
               </button>
             </article>
 
-            <article className="game-card soon" aria-disabled="true">
+            <article className="game-card soon mystery-card" aria-disabled="true">
               <div className="game-card-head">
-                <img className="game-logo" src="/logos/goa-crossword.png?v=1" alt="" />
+                <span className="mystery-logo" aria-hidden="true">?</span>
                 <div>
                   <div className="soon-badge">Coming Soon</div>
-                  <h3>Goa Daily Crossword</h3>
+                  <h3>More Goa Games</h3>
                 </div>
               </div>
-              <p>Bite-sized Goan mini crosswords</p>
-            </article>
-            <article className="game-card soon" aria-disabled="true">
-              <div className="game-card-head">
-                <img className="game-logo" src="/logos/goa-word-trip.png?v=1" alt="" />
-                <div>
-                  <div className="soon-badge">Coming Soon</div>
-                  <h3>Goa Word Trip</h3>
-                </div>
-              </div>
-              <p>Swipe letters across coastal stages</p>
+              <p>New daily games are in the works.</p>
             </article>
 
             <article className="install-card">
@@ -1824,9 +1851,9 @@ export default function App() {
                   Invite (+50 Coins)
                 </button>
                 <button className="ghost-btn" type="button" onClick={() => void buyStreakFreeze()}>
-                  Buy Streak Freeze · {STREAK_FREEZE_COST} Coins
+                  Save your streak · {STREAK_FREEZE_COST} Coins
                 </button>
-                {profile && <p className="freeze-count">Streak Freezes: {profile.streakFreezes}</p>}
+                {profile && <p className="freeze-count">Streak saves: {profile.streakFreezes}</p>}
                 {profile && (
                   <button
                     className="ghost-btn signout-btn"
@@ -1874,6 +1901,60 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {coinsOpen && profile && (
+        <div className="overlay coins-overlay" onClick={() => setCoinsOpen(false)}>
+          <div
+            className="modal coins-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="coins-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="profile-edit-head">
+              <span className="social-sheet-kicker">Your coins</span>
+              <button
+                className="profile-edit-close"
+                type="button"
+                aria-label="Close coins"
+                autoFocus
+                onClick={() => setCoinsOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="coins-balance">
+              <span className="coin-dot coins-balance-dot" aria-hidden="true" />
+              <b id="coins-modal-title">{profile.coins}</b>
+              <span>coins</span>
+            </div>
+            <div className="coin-uses-card coins-modal-uses">
+              <h3>What coins are for</h3>
+              <CoinUsesList />
+            </div>
+            <div className="coins-earn">
+              <b>How to earn</b>
+              <ul>
+                <li><span>Daily win</span><em>+{DAILY_WIN_COINS}</em></li>
+                <li><span>Perfect daily</span><em>+{PERFECT_DAILY_COINS}</em></li>
+                <li><span>Invite a friend</span><em>+{REFERRAL_COINS}</em></li>
+              </ul>
+            </div>
+            {tab !== 'invite' && (
+              <button
+                className="primary-btn coins-invite-btn"
+                type="button"
+                onClick={() => {
+                  setCoinsOpen(false)
+                  setTab('invite')
+                }}
+              >
+                Invite friends
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {rulesOpen && (
         <div className="overlay rules-overlay" onClick={dismissRules}>
@@ -2450,5 +2531,24 @@ export default function App() {
         </div>
       )}
     </div>
+  )
+}
+
+function CoinUsesList() {
+  return (
+    <ul className="coin-uses">
+      <li>
+        <span className="coin-use-text"><strong>Extra hint</strong><small>Get a clue when you're stuck</small></span>
+        <b>{EXTRA_HINT_COST} coins</b>
+      </li>
+      <li>
+        <span className="coin-use-text"><strong>Extra try</strong><small>Keep playing if you run out of mistakes</small></span>
+        <b>{EXTRA_LIFE_COST} coins</b>
+      </li>
+      <li>
+        <span className="coin-use-text"><strong>Save your streak</strong><small>Miss a day without losing your streak</small></span>
+        <b>{STREAK_FREEZE_COST} coins</b>
+      </li>
+    </ul>
   )
 }

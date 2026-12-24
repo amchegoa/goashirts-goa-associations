@@ -3679,3 +3679,211 @@ p.profile-bio { box-sizing: border-box; }
   line-height: 1;
   user-select: none;
 }
+
+/* GAM-40: platform tabs (Games, Invite) show only the goashirts wordmark. */
+button.coins-pill {
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+}
+button.coins-pill:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Games hub: one mystery teaser instead of named upcoming games. */
+.games-hub { gap: 12px; }
+.mystery-card .game-card-head { margin-bottom: 8px; }
+.mystery-logo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1E293B, #0F172A);
+  color: #F8FAFC;
+  font-family: var(--font-ui);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(248, 250, 252, 0.12);
+}
+.mystery-card h3 { margin: 3px 0 0; }
+.mystery-card p { margin: 0; }
+.games-hub .install-card { margin-top: 2px; }
+
+/* Invite tab: compact hero, stats, link + actions, coin uses. */
+.invite-panel { gap: 12px; }
+.invite-hero { padding: 16px; }
+.invite-hero h2 { margin: 4px 0 6px; font-size: 22px; }
+.invite-hero p:last-child { margin-bottom: 0; line-height: 1.4; }
+.invite-summary div {
+  border: 1px solid var(--border);
+  padding: 10px 8px;
+}
+.invite-actions {
+  display: grid;
+  gap: 8px;
+}
+.invite-actions .invite-link {
+  text-align: center;
+  border: 1px solid var(--border);
+  padding: 12px 10px;
+}
+.invite-actions .primary-btn,
+.invite-actions .secondary-btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+
+.coin-uses-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px 14px 4px;
+}
+.coin-uses-card h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.coin-uses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.coin-uses li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.coin-uses li:first-child { border-top: 0; }
+.coin-uses b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 4px 9px 4px 7px;
+  border-radius: 999px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.coin-uses b::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FDE68A, #F59E0B);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.16);
+}
+
+/* Coins sheet opened from the header coin pill. */
+.coins-modal { padding-top: 12px; }
+.coins-modal .profile-edit-head { margin-bottom: 2px; }
+.coins-balance {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.coins-balance b {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.coins-balance > span:last-child {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.coins-balance-dot {
+  width: 18px;
+  height: 18px;
+  align-self: center;
+}
+.coins-modal-uses {
+  background: var(--ivory, #F8FAFC);
+  padding-bottom: 4px;
+}
+.coins-earn { margin: 12px 2px 0; }
+.coins-earn > b {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.coins-earn ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.coins-earn li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--ivory);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.coins-earn li span {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  line-height: 1.2;
+}
+.coins-earn li em {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 800;
+  color: #92400E;
+  font-variant-numeric: tabular-nums;
+}
+.coins-invite-btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 14px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+
+.coin-uses .coin-use-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.coin-uses .coin-use-text strong {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.coin-uses .coin-use-text small {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted, #64748B);
+}

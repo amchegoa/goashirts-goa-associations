@@ -1,4 +1,4 @@
-const CACHE_NAME = 'goashirts-games-v22'
+const CACHE_NAME = 'goashirts-games-v23'
 const PRECACHE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/apple-touch-icon.png', '/favicon.png', '/goashirts-logo.png', '/logos/goashirts-games.png?v=1', '/logos/goa-grid.png?v=1', '/logos/goa-crossword.png?v=1', '/logos/goa-word-trip.png?v=1']
 
 self.addEventListener('install', (event) => {
