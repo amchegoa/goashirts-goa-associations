@@ -2573,3 +2573,184 @@ h1, h2, h3, .meta-title, .panel h2, .modal h2, .invite-hero h2, .result-modal h2
    The dark outline stays so it still reads as a button. */
 .avatar-btn { padding: 0; border: 0; overflow: hidden; background: transparent; }
 .avatar-btn .goa-avatar { width: 100% !important; height: 100% !important; box-shadow: none; }
+
+/* Profile redesign (local review): avatar grid moved into "Edit profile"; bio added. */
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profile-identity .goa-avatar {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+}
+.profile-identity-text { flex: 1 1 auto; min-width: 0; }
+.profile-identity-text strong { display: block; }
+.profile-identity-text strong {
+  margin: 0 0 5px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-guest-tag {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ivory);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.profile-edit-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.profile-bio {
+  display: block;
+  width: 100%;
+  margin: 12px 0 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ivory);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.profile-bio.empty { color: var(--ink-soft); }
+p.profile-bio { box-sizing: border-box; }
+.profile-bio.guest { color: var(--ink-soft); }
+
+.profile-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.profile-edit-modal h2 { margin: 0; font-size: 22px; }
+.profile-edit-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ivory);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+}
+.profile-edit-label {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.profile-edit-modal .avatar-picker { margin: 6px 0 4px; gap: 6px; }
+.profile-field { display: grid; gap: 6px; margin-top: 12px; }
+.profile-field > span,
+.profile-field-row { font-size: 12px; font-weight: 800; color: var(--ink-soft); }
+.profile-field-row { display: flex; justify-content: space-between; }
+.profile-field small { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.profile-username-input {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #FFFFFF;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.profile-username-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+.profile-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  resize: none;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  padding: 10px 12px;
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.profile-username-input:focus-within,
+.profile-field textarea:focus { border-color: var(--ink); outline: 0; }
+.profile-edit-error { margin: 10px 0 0; font-size: 13px; font-weight: 700; }
+.profile-edit-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+.profile-edit-actions .primary-btn,
+.profile-edit-actions .secondary-btn { min-height: 46px; }
+
+@media (max-width: 340px) {
+  .profile-identity { gap: 10px; }
+  .profile-identity .goa-avatar { width: 56px; height: 56px; }
+  .profile-edit-btn { padding: 0 10px; font-size: 12px; }
+  .profile-identity-text strong { font-size: 16px; }
+}
+.profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 0 2px;
+}
+.profile-head .profile-edit-btn { background: #FFFFFF; }
+.profile-identity-text .coins-pill { white-space: nowrap; }
+
+/* Clean profile: identity, stats and actions as separate sections. */
+.profile-panel { gap: 10px; }
+.profile-section {
+  padding: 14px 2px 0;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+}
+.profile-identity-card { padding: 2px 2px 4px; border-top: 0; }
+.profile-section .profile-bio { margin: 12px 0 0; }
+.profile-stats .stats-row { margin: 0; grid-template-columns: repeat(3, 1fr); }
+.profile-stats .stat { background: var(--ivory); }
+.profile-actions .hub-actions { margin-top: 0; }
+
+@media (max-width: 340px) {
+  .profile-section { padding: 12px 0 0; }
+  .profile-identity-card { padding: 2px 0 4px; }
+}
+

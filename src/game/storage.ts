@@ -153,3 +153,23 @@ export function winPercent(stats: DailyStats): number {
   if (stats.gamesPlayed === 0) return 0
   return Math.round((stats.wins / stats.gamesPlayed) * 100)
 }
+
+// Profile bio written by the earlier local preview (kept only on this device).
+// Read once so it can be moved to the player's account, then cleared.
+const legacyBioKey = (userId: string) => `goashirts_profile_bio_v1:${userId}`
+
+export function readLegacyProfileBio(userId: string): string {
+  try {
+    return localStorage.getItem(legacyBioKey(userId)) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function clearLegacyProfileBio(userId: string): void {
+  try {
+    localStorage.removeItem(legacyBioKey(userId))
+  } catch {
+    /* storage unavailable */
+  }
+}

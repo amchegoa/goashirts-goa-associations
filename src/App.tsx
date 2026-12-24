@@ -3,6 +3,9 @@ import {
   completePuzzle,
   fetchLeaderboard,
   fetchMe,
+  fetchProfileDetails,
+  updateProfileDetails,
+  type ProfileDetails,
   type LeaderboardScope,
   googleSignIn,
   loginAccount,
@@ -12,6 +15,7 @@ import {
   registerAccount,
   spendCoins,
   updateAvatar,
+  updateUsername,
   type Profile,
 } from './api'
 import { GoaAvatar } from './components/GoaAvatar'
@@ -83,7 +87,14 @@ import {
   recordLevelResult,
   savePersist,
   winPercent,
+  clearLegacyProfileBio,
+  readLegacyProfileBio,
 } from './game/storage'
+import {
+  BIO_MAX,
+  cleanBio,
+  validateBio,
+} from './game/profileDetails'
 import {
   MAX_MISTAKES,
   type AppTab,
@@ -192,6 +203,14 @@ export default function App() {
   const [heldLoss, setHeldLoss] = useState<GameState | null>(null)
   const [hintShopOpen, setHintShopOpen] = useState(false)
   const [shopError, setShopError] = useState('')
+  const [profileEditOpen, setProfileEditOpen] = useState(false)
+  const [editAvatar, setEditAvatar] = useState<AvatarId>('crab')
+  const [editUsername, setEditUsername] = useState('')
+  const [editBio, setEditBio] = useState('')
+  const [editError, setEditError] = useState('')
+  const [editSaving, setEditSaving] = useState(false)
+  const [profileDetailsState, setProfileDetailsState] = useState<{ id: string; details: ProfileDetails } | null>(null)
+  const [profileDetailsStatus, setProfileDetailsStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [inviteCopied, setInviteCopied] = useState(false)
   const [shareRank, setShareRank] = useState<number | null>(null)
   const [bonusToast, setBonusToast] = useState('')
@@ -797,6 +816,84 @@ export default function App() {
     }
   }
 
+  const openProfileEdit = () => {
+    if (!profile) return
+    setEditAvatar((profile.avatarId as AvatarId) ?? 'crab')
+    setEditUsername(profile.username)
+    setEditBio(profileBio)
+    setEditError('')
+    setProfileEditOpen(true)
+  }
+
+  // Load the account's bio (and future showcase data) when the profile is open.
+  const profileId = profile?.id ?? null
+  useEffect(() => {
+    if (!profileId || tab !== 'profile') return
+    let cancelled = false
+    setProfileDetailsStatus('loading')
+    void fetchProfileDetails()
+      .then(async (detailsData) => {
+        if (cancelled) return
+        let details = detailsData.details
+        const legacy = cleanBio(readLegacyProfileBio(profileId)).slice(0, BIO_MAX)
+        if (!details.bio && legacy && validateBio(legacy).ok) {
+          try {
+            details = (await updateProfileDetails({ bio: legacy })).details
+          } catch {
+            /* keep the account bio; the old local copy stays for a later try */
+          }
+        }
+        if (details.bio || !legacy) clearLegacyProfileBio(profileId)
+        if (cancelled) return
+        setProfileDetailsState({ id: profileId, details })
+        setProfileDetailsStatus('ready')
+      })
+      .catch(() => {
+        if (!cancelled) setProfileDetailsStatus('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [profileId, tab])
+
+  const saveProfileEdit = async () => {
+    if (!profile) return
+    const username = editUsername.trim().replace(/^@/, '').toLowerCase()
+    if (!/^[a-z0-9_]{3,14}$/.test(username)) {
+      setEditError('Pick a username of 3–14 lowercase characters (a-z, 0-9, _).')
+      return
+    }
+    const checked = validateBio(editBio)
+    if (!checked.ok) {
+      setEditError(checked.error)
+      return
+    }
+    setEditSaving(true)
+    setEditError('')
+    try {
+      let next = profile
+      if (editAvatar !== profile.avatarId) {
+        next = (await updateAvatar(editAvatar)).profile
+        markAvatarPicked(next.id)
+        setAuthAvatar(editAvatar)
+      }
+      if (username !== profile.username.toLowerCase()) {
+        next = (await updateUsername(username)).profile
+      }
+      setProfile(next)
+      if (checked.bio !== profileBio || profileDetailsState?.id !== next.id) {
+        const { details } = await updateProfileDetails({ bio: checked.bio })
+        setProfileDetailsState({ id: next.id, details })
+        clearLegacyProfileBio(next.id)
+      }
+      setProfileEditOpen(false)
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : 'Could not save your profile')
+    } finally {
+      setEditSaving(false)
+    }
+  }
+
   const pickAvatar = async (avatarId: AvatarId) => {
     setAuthAvatar(avatarId)
     if (!profile) return
@@ -1071,6 +1168,8 @@ export default function App() {
   }
 
   const playerName = profile ? `@${profile.username}` : '@guest'
+  const profileDetails = profile && profileDetailsState?.id === profile.id ? profileDetailsState.details : null
+  const profileBio = profileDetails?.bio ?? ''
 
   return (
     <div
@@ -1614,44 +1713,63 @@ export default function App() {
           <section className="panel profile-panel">
             <div className="profile-head">
               <h2>Profile</h2>
+              {profile && (
+                <button className="profile-edit-btn" type="button" onClick={openProfileEdit}>
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                  Edit profile
+                </button>
+              )}
               {!profile && <p>You're playing as a guest. Sign in to save your score, streak and coins.</p>}
             </div>
-            <div className="hub-player">
-              <div className="hub-player-head">
-                <GoaAvatar avatarId={profile?.avatarId ?? 'crab'} size={48} />
-                <div>
+            {/* 1. Identity: avatar, name, bio. Frames and titles can sit here later. */}
+            <div className="profile-section profile-identity-card">
+              <div className="profile-identity">
+                <GoaAvatar avatarId={profile?.avatarId ?? authAvatar} size={64} />
+                <div className="profile-identity-text">
                   <strong>{playerName}</strong>
-                  {profile && (
+                  {profile ? (
                     <span className="coins-pill">
                       <span className="coin-dot" />
                       {profile.coins} Coins
                     </span>
+                  ) : (
+                    <span className="profile-guest-tag">Guest</span>
                   )}
                 </div>
               </div>
-              <div className="avatar-picker named" role="listbox" aria-label="Goan avatars">
-                {AVATARS.map((avatar) => (
-                  <button
-                    key={avatar.id}
-                    type="button"
-                    className={`avatar-choice${(profile?.avatarId ?? authAvatar) === avatar.id ? ' active' : ''}`}
-                    aria-label={avatar.label}
-                    onClick={() => void pickAvatar(avatar.id)}
-                  >
-                    <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
-                    <span>{avatar.label}</span>
+              {profile ? (
+                profileBio ? (
+                  <button type="button" className="profile-bio" onClick={openProfileEdit}>
+                    {profileBio}
                   </button>
-                ))}
-              </div>
+                ) : profileDetailsStatus === 'ready' || profileDetailsStatus === 'error' ? (
+                  <button type="button" className="profile-bio empty" onClick={openProfileEdit}>
+                    Add a short bio — your village, favourite beach or how you play.
+                  </button>
+                ) : null
+              ) : (
+                <p className="profile-bio guest">Create a free account to pick your avatar, choose a username and add a bio.</p>
+              )}
+            </div>
+
+            {/* 2. Stats */}
+            <section className="profile-section profile-stats" aria-label="Your stats">
               <div className="stats-row">
                 <div className="stat"><b>{totalScore}</b><span>Total Score</span></div>
                 <div className="stat"><b>{stats.streak}</b><span>Daily Streak</span></div>
                 <div className="stat"><b>{solvedCount}</b><span>Solved</span></div>
               </div>
+            </section>
+
+            {/* 3. Actions */}
+            <section className="profile-section profile-actions" aria-label="Profile actions">
               <div className="hub-actions">
                 {!profile && (
                   <button
-                    className="secondary-btn profile-signin-btn"
+                    className="primary-btn profile-signin-btn"
                     type="button"
                     onClick={() => {
                       setAuthMode('register')
@@ -1661,7 +1779,7 @@ export default function App() {
                     Sign In / Create Account
                   </button>
                 )}
-                <button className="primary-btn" type="button" onClick={() => setTab('invite')}>
+                <button className={profile ? 'primary-btn' : 'secondary-btn'} type="button" onClick={() => setTab('invite')}>
                   Invite (+50 Coins)
                 </button>
                 <button className="ghost-btn" type="button" onClick={() => void buyStreakFreeze()}>
@@ -1685,7 +1803,7 @@ export default function App() {
                 )}
                 {shopError && <p className="auth-error">{shopError}</p>}
               </div>
-            </div>
+            </section>
           </section>
         )}
 
@@ -1797,6 +1915,82 @@ export default function App() {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {profileEditOpen && profile && (
+        <div className="overlay" onClick={() => { if (!editSaving) setProfileEditOpen(false) }}>
+          <div
+            className="modal profile-edit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-edit-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="profile-edit-head">
+              <h2 id="profile-edit-title">Edit profile</h2>
+              <button className="profile-edit-close" type="button" aria-label="Close" onClick={() => setProfileEditOpen(false)}>
+                ×
+              </button>
+            </div>
+            <p className="profile-edit-label" id="profile-edit-avatar-label">Profile picture</p>
+            <div className="avatar-picker named" role="listbox" aria-labelledby="profile-edit-avatar-label">
+              {AVATARS.map((avatar) => (
+                <button
+                  key={avatar.id}
+                  type="button"
+                  role="option"
+                  aria-selected={editAvatar === avatar.id}
+                  className={`avatar-choice${editAvatar === avatar.id ? ' active' : ''}`}
+                  aria-label={avatar.label}
+                  onClick={() => setEditAvatar(avatar.id)}
+                >
+                  <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
+                  <span>{avatar.label}</span>
+                </button>
+              ))}
+            </div>
+            <label className="profile-field">
+              <span>Username</span>
+              <span className="profile-username-input">
+                <span aria-hidden="true">@</span>
+                <input
+                  value={editUsername}
+                  maxLength={14}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(event) => {
+                    setEditUsername(event.target.value.toLowerCase())
+                    setEditError('')
+                  }}
+                />
+              </span>
+              <small>3–14 characters: a–z, 0–9, _</small>
+            </label>
+            <label className="profile-field">
+              <span className="profile-field-row">
+                <span>Bio</span>
+                <small>{editBio.length}/{BIO_MAX}</small>
+              </span>
+              <textarea
+                value={editBio}
+                maxLength={BIO_MAX}
+                rows={2}
+                placeholder="Your village, favourite beach or how you play"
+                onChange={(event) => setEditBio(event.target.value)}
+              />
+            </label>
+            {editError && <p className="auth-error profile-edit-error" role="alert">{editError}</p>}
+            <div className="profile-edit-actions">
+              <button className="secondary-btn" type="button" disabled={editSaving} onClick={() => setProfileEditOpen(false)}>
+                Cancel
+              </button>
+              <button className="primary-btn" type="button" disabled={editSaving} onClick={() => void saveProfileEdit()}>
+                {editSaving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
           </div>
         </div>
       )}

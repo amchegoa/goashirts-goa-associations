@@ -61,6 +61,6 @@ describe('finished board and confetti', () => {
     expect(app).toContain('WIN_RESULT_DELAY_MS')
     expect(css).toContain('z-index: 9999')
     expect(css).toContain('pointer-events: none')
-    expect(readFileSync('public/sw.js', 'utf8')).toContain('goashirts-games-v19')
+    expect(readFileSync('public/sw.js', 'utf8')).toContain('goashirts-games-v20')
   })
 })

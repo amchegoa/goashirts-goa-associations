@@ -21,6 +21,7 @@ import { ensureDevice } from './device.ts'
 import { parseLeaderboardScope } from './leaderboard.ts'
 import { suggestUsername, verifyGoogleIdToken, type GoogleVerifier } from './google.ts'
 import { LoginLimiter } from './loginLimit.ts'
+import { validateBio, validateFeaturedCards } from '../src/game/profileDetails.ts'
 import { MemoryStore } from './memory.ts'
 import type { PgStore } from './pg.ts'
 import type { CoinSpendItem } from '../src/game/coins.ts'
@@ -397,6 +398,65 @@ export function createApp(
     }
     await maybe(store.updateAvatar(userId, resolveAvatarId(avatarId)))
     res.json({ profile: await profileWithRanks(userId) })
+  })
+
+  // Profile curation (bio + showcase). Saved on the account so it follows the player across devices
+  // and can later be shown on public profiles.
+  const ownedCardCodes = async (userId: string): Promise<Set<string>> => {
+    const cards = (await maybe(store.cardsFor(userId))) as Array<{ cardCode: string }>
+    return new Set(cards.map((card) => card.cardCode))
+  }
+
+  const detailsForOwner = async (userId: string) => {
+    const details = await maybe(store.getProfileDetails(userId))
+    const owned = await ownedCardCodes(userId)
+    // Drop featured cards the player no longer owns (e.g. traded away later).
+    return {
+      bio: details.bio,
+      showcase: { featuredCards: details.showcase.featuredCards.filter((code) => owned.has(code)) },
+    }
+  }
+
+  app.get('/api/profile/details', async (req, res) => {
+    const userId = currentUserId(req)
+    if (!userId || !(await maybe(store.getUser(userId)))) {
+      res.status(401).json({ error: 'Sign in to see your profile details.' })
+      return
+    }
+    res.json({ details: await detailsForOwner(userId) })
+  })
+
+  app.patch('/api/profile/details', async (req, res) => {
+    const userId = currentUserId(req)
+    if (!userId || !(await maybe(store.getUser(userId)))) {
+      res.status(401).json({ error: 'Sign in to edit your profile.' })
+      return
+    }
+    const body = (req.body ?? {}) as { bio?: unknown; featuredCards?: unknown }
+    const patch: { bio?: string; featuredCards?: string[] } = {}
+    if ('bio' in body) {
+      const bio = validateBio(body.bio)
+      if (!bio.ok) {
+        res.status(400).json({ error: bio.error })
+        return
+      }
+      patch.bio = bio.bio
+    }
+    if ('featuredCards' in body) {
+      const featured = validateFeaturedCards(body.featuredCards)
+      if (!featured.ok) {
+        res.status(400).json({ error: featured.error })
+        return
+      }
+      const owned = await ownedCardCodes(userId)
+      if (featured.featuredCards.some((code) => !owned.has(code))) {
+        res.status(400).json({ error: 'You can only feature cards you own.' })
+        return
+      }
+      patch.featuredCards = featured.featuredCards
+    }
+    await maybe(store.saveProfileDetails(userId, patch))
+    res.json({ details: await detailsForOwner(userId) })
   })
 
   const completeHandler = async (req: express.Request, res: express.Response) => {

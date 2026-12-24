@@ -15,6 +15,7 @@ import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed,
 import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
 import { buildLeaderboardPayload, completionInScope, type LeaderboardScope } from './leaderboard.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
+import type { ProfileDetails } from '../src/game/profileDetails.ts'
 import type {
   CoinTransaction,
   CompleteInput,
@@ -102,6 +103,24 @@ export class MemoryStore {
     this.users.set(user.id, user)
     this.recordCoins(user, SIGNUP_COINS, 'signup', {})
     return user
+  }
+
+  profileDetails = new Map<string, ProfileDetails>()
+
+  getProfileDetails(userId: string): ProfileDetails {
+    const saved = this.profileDetails.get(userId)
+    if (!saved) return { bio: '', showcase: { featuredCards: [] } }
+    return { bio: saved.bio, showcase: { featuredCards: [...saved.showcase.featuredCards] } }
+  }
+
+  saveProfileDetails(userId: string, patch: { bio?: string; featuredCards?: string[] }): ProfileDetails {
+    const current = this.getProfileDetails(userId)
+    const next: ProfileDetails = {
+      bio: patch.bio ?? current.bio,
+      showcase: { featuredCards: patch.featuredCards ?? current.showcase.featuredCards },
+    }
+    this.profileDetails.set(userId, next)
+    return this.getProfileDetails(userId)
   }
 
   updateAvatar(userId: string, avatarId: string) {

@@ -111,6 +111,13 @@ export function updateAvatar(avatarId: string) {
   })
 }
 
+export function updateUsername(username: string) {
+  return request<{ profile: Profile }>('/api/profile/username', {
+    method: 'PATCH',
+    body: JSON.stringify({ username }),
+  })
+}
+
 export function completePuzzle(body: {
   puzzleId: number
   mode: 'daily' | 'archive'
@@ -156,6 +163,22 @@ export function spendCoins(body: {
 
 export function fetchReferralSummary() {
   return request<{ friendsInvited: number; coinsEarned: number; username: string }>('/api/referrals/me')
+}
+
+export interface ProfileDetails {
+  bio: string
+  showcase: { featuredCards: string[] }
+}
+
+export function fetchProfileDetails() {
+  return request<{ details: ProfileDetails }>('/api/profile/details')
+}
+
+export function updateProfileDetails(body: { bio?: string; featuredCards?: string[] }) {
+  return request<{ details: ProfileDetails }>('/api/profile/details', {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
 }
 
 export function fetchMyCards() {

@@ -51,7 +51,7 @@ describe('option B: top-right profile avatar', () => {
   it('shows the profile card on the Profile page with Sign out', () => {
     const start = app.indexOf("{tab === 'profile' && (")
     const block = app.slice(start, app.indexOf('<nav className="tabbar">', start))
-    expect(block).toContain('className="hub-player"')
+    expect(block).toContain('profile-identity-card')
     expect(block).toContain('Sign out')
   })
 })

@@ -21,6 +21,7 @@ import {
   type LeaderboardScope,
 } from './leaderboard.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
+import type { ProfileDetails } from '../src/game/profileDetails.ts'
 import type {
   CompleteInput,
   CreateUserInput,
@@ -137,6 +138,12 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_ip_hash TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE puzzle_completions ADD COLUMN IF NOT EXISTS ranked BOOLEAN NOT NULL DEFAULT TRUE;
+    CREATE TABLE IF NOT EXISTS user_profile_details (
+      user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      bio TEXT NOT NULL DEFAULT '',
+      showcase JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `)
 
   await pool.query(`
@@ -361,6 +368,35 @@ export class PgStore {
   async updateUsername(userId: string, username: string) {
     const result = await this.pool.query('UPDATE users SET username = $2 WHERE id = $1 RETURNING *', [userId, username])
     return publicProfile(mapUser(result.rows[0]))
+  }
+
+  async getProfileDetails(userId: string): Promise<ProfileDetails> {
+    const result = await this.pool.query('SELECT bio, showcase FROM user_profile_details WHERE user_id = $1', [userId])
+    const row = result.rows[0]
+    if (!row) return { bio: '', showcase: { featuredCards: [] } }
+    const showcase = (row.showcase ?? {}) as { featuredCards?: unknown }
+    const featured = Array.isArray(showcase.featuredCards)
+      ? showcase.featuredCards.filter((code): code is string => typeof code === 'string')
+      : []
+    return { bio: String(row.bio ?? ''), showcase: { featuredCards: featured } }
+  }
+
+  async saveProfileDetails(
+    userId: string,
+    patch: { bio?: string; featuredCards?: string[] },
+  ): Promise<ProfileDetails> {
+    const current = await this.getProfileDetails(userId)
+    const next: ProfileDetails = {
+      bio: patch.bio ?? current.bio,
+      showcase: { featuredCards: patch.featuredCards ?? current.showcase.featuredCards },
+    }
+    await this.pool.query(
+      `INSERT INTO user_profile_details (user_id, bio, showcase, updated_at)
+       VALUES ($1, $2, $3::jsonb, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET bio = EXCLUDED.bio, showcase = user_profile_details.showcase || EXCLUDED.showcase, updated_at = NOW()`,
+      [userId, next.bio, JSON.stringify({ featuredCards: next.showcase.featuredCards })],
+    )
+    return next
   }
 
   async updateAvatar(userId: string, avatarId: string) {
