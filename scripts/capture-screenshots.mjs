@@ -33,7 +33,7 @@ async function main() {
   await page.screenshot({ path: `${OUT}/hub_iphone_levels.png` })
 
   await page.getByRole('button', { name: 'Games', exact: true }).click()
-  await page.getByText('goashirts Games').waitFor()
+  await page.getByText('goashirts games').waitFor()
   await page.getByText('Play Today’s Puzzle').waitFor()
   await page.screenshot({ path: `${OUT}/hub_iphone_games.png` })
 

@@ -24,7 +24,7 @@ export function ResultShareCard({
   return (
     <article className="result-card" aria-label="Result share card preview">
       <header className="result-card-head">
-        <span>goashirts Games · {label}</span>
+        <span>goashirts games · {label}</span>
       </header>
       <div className="result-card-player">
         <GoaAvatar avatarId={avatarId ?? 'crab'} size={28} />

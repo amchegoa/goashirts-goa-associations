@@ -3887,3 +3887,414 @@ button.coins-pill:focus-visible {
   line-height: 1.3;
   color: var(--muted, #64748B);
 }
+
+/* GAM-43: one platform brand on every tab: dark gamepad icon + "goashirts games". */
+.platform-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 0 0 auto;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.platform-brand img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+.platform-brand span {
+  white-space: nowrap;
+}
+@media (max-width: 389px) {
+  .platform-brand { font-size: 14px; gap: 6px; }
+  .platform-brand img { width: 26px; height: 26px; border-radius: 7px; }
+}
+@media (max-width: 340px) {
+  .platform-brand { font-size: 12.5px; gap: 5px; letter-spacing: -0.3px; }
+  .platform-brand img { width: 23px; height: 23px; border-radius: 6px; }
+}
+
+/* GAM-43: Goa Connect grid logo restored beside the kicker in the dark puzzle banner. */
+.meta-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.meta-kicker-logo {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 1px rgba(248, 250, 252, 0.14);
+}
+.meta-kicker > span {
+  white-space: nowrap;
+}
+/* Narrow phones: tighten banner spacing so the logo + one-line kicker never push "Mistakes left" out. */
+@media (max-width: 389px) {
+  .meta { padding-left: 8px; padding-right: 8px; gap: 5px; }
+  .meta-kicker-row { gap: 5px; }
+  .meta-kicker { gap: 4px; letter-spacing: 0.03em; }
+  .meta-kicker-logo { width: 16px; height: 16px; border-radius: 4px; }
+  .shells { gap: 4px; }
+}
+@media (max-width: 359px) {
+  .meta { padding-left: 6px; padding-right: 6px; gap: 4px; }
+  .meta-kicker-row { gap: 4px; }
+  .meta-kicker { gap: 4px; font-size: 9.5px; letter-spacing: 0.02em; }
+  .shells { gap: 3px; }
+}
+
+/* GAM-43 v3: redesigned dark puzzle banner — Goa Connect hero on top, small umbrella theme below. */
+.meta {
+  margin-top: 8px;
+  border-radius: 18px;
+  padding: 9px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+}
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.meta-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.meta-logo {
+  display: block;
+  width: 29px;
+  height: 29px;
+  border-radius: 7px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+.meta-game-name {
+  font-family: var(--font-ui);
+  font-size: 17.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+.meta-puzzle-no {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.65);
+  white-space: nowrap;
+  padding-left: 1px;
+  align-self: center;
+  margin-top: 2px;
+}
+.meta .levels-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0 9px 0 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  cursor: pointer;
+}
+.meta .levels-link:active { background: rgba(255, 255, 255, 0.18); }
+.levels-chevron { display: block; opacity: 0.75; }
+.meta-divider {
+  height: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 7px 0;
+}
+.meta-theme {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.meta-theme-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.78);
+}
+.meta-theme-label {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.52);
+}
+.meta-theme-name {
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.82);
+}
+.meta-theme .grade-pill {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  font-size: 9.5px;
+}
+.meta-row-bottom .mistakes {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.meta-row-bottom .shells { margin-top: 4px; }
+@media (max-width: 389px) {
+  .meta { padding: 8px 10px; }
+  .meta-brand { gap: 8px; }
+  .meta-logo { width: 27px; height: 27px; border-radius: 7px; }
+  .meta-game-name { font-size: 16.5px; }
+}
+@media (max-width: 359px) {
+  .meta { padding: 8px 9px; }
+  .meta-row { gap: 8px; }
+  .meta-brand { gap: 6px; }
+  .meta-logo { width: 25px; height: 25px; border-radius: 6px; }
+  .meta-game-name { font-size: 15.5px; }
+  .meta-puzzle-no { font-size: 10.5px; }
+  .meta .levels-link { min-height: 26px; padding: 0 7px 0 9px; font-size: 11px; }
+  .meta-theme { gap: 5px; }
+  .meta-theme-text { font-size: 11px; }
+  .meta-theme .grade-pill { padding: 2px 6px; font-size: 9px; }
+  .meta-row-bottom .mistakes-label { font-size: 9.5px; }
+  .meta-row-bottom .shell { width: 11px; height: 11px; }
+}
+
+
+/* GAM-43 v4: single-row dark puzzle banner + Mistakes strip below the board. */
+.meta {
+  margin-top: 8px;
+  padding: 9px 10px 9px 11px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.meta .meta-row {
+  flex: 1 1 auto;
+  width: 100%;
+  gap: 10px;
+}
+.meta-brand {
+  flex: 1 1 auto;
+  gap: 10px;
+}
+.meta-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.meta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.meta-title-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.meta-game-name {
+  font-size: 18px;
+  line-height: 1;
+}
+.meta-title-line .grade-pill {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+.meta-subline {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.meta-subline .meta-puzzle-no {
+  flex: 0 0 auto;
+  padding-left: 0;
+  margin-top: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.72);
+}
+.meta-sub-sep {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.4);
+}
+.meta-subline .meta-theme-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.meta .levels-link {
+  min-height: 30px;
+  padding: 0 9px 0 12px;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Mistakes strip: centered, single line, on the light background */
+.mistakes-strip {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 10px 0 0;
+  min-height: 20px;
+}
+.mistakes-strip .mistakes {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+.mistakes-strip .mistakes-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: #334155;
+  transform-origin: 50% 50%;
+}
+.mistakes-strip .mistakes-sep { color: #94A3B8; margin: 0; }
+.mistakes-strip .mistakes-count {
+  font-size: 12px;
+  color: #0F172A;
+}
+.mistakes-strip .mistakes-label.hit { animation-name: mistakesLabelHitLight; }
+.mistakes-strip .mistakes-label.hit .mistakes-count { animation-name: mistakesCountHitLight; }
+@keyframes mistakesCountHitLight {
+  0% { color: #0F172A; }
+  30% { color: #DC2626; }
+  100% { color: #0F172A; }
+}
+@keyframes mistakesLabelHitLight {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.1); text-shadow: 0 0 8px rgba(239, 68, 68, 0.45); }
+  100% { transform: scale(1); text-shadow: none; }
+}
+.mistakes-strip .shells {
+  margin-top: 0;
+  gap: 6px;
+  justify-content: flex-start;
+}
+.mistakes-strip .shell {
+  width: 12px;
+  height: 12px;
+  box-shadow:
+    0 0 0 1px rgba(220, 38, 38, 0.18),
+    0 1px 3px rgba(220, 38, 38, 0.35),
+    inset 0 -1px 1.5px rgba(120, 10, 0, 0.3);
+}
+.mistakes-strip .shell.spent {
+  background: rgba(15, 23, 42, 0.05);
+  border: 1.5px solid #94A3B8;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+.mistakes-strip + .actions { margin-top: 8px; }
+
+@media (max-width: 389px) {
+  .meta { padding: 8px 9px 8px 10px; }
+  .meta-brand { gap: 9px; }
+  .meta-logo { width: 31px; height: 31px; border-radius: 8px; }
+  .meta-game-name { font-size: 17.5px; }
+}
+@media (max-width: 359px) {
+  .meta { padding: 8px 8px 8px 9px; }
+  .meta .meta-row { gap: 6px; }
+  .meta-brand { gap: 7px; }
+  .meta-logo { width: 29px; height: 29px; border-radius: 7px; }
+  .meta-game-name { font-size: 16px; }
+  .meta-title-line { gap: 5px; }
+  .meta-title-line .grade-pill { padding: 2px 5px; font-size: 8.5px; }
+  .meta-subline { gap: 4px; font-size: 11px; }
+  .meta-subline .meta-puzzle-no { font-size: 11px; }
+  .meta-subline .meta-theme-text { font-size: 11px; }
+  .meta .levels-link { min-height: 28px; padding: 0 7px 0 9px; font-size: 11px; }
+  .mistakes-strip { margin-top: 8px; }
+  .mistakes-strip + .actions { margin-top: 6px; }
+}
+@media (max-width: 359px) {
+  .meta { padding: 8px 7px 8px 8px; }
+  .meta .meta-row { gap: 5px; }
+  .meta-brand { gap: 6px; }
+  .meta-subline { gap: 3px; }
+  .meta .levels-link { padding: 0 6px 0 8px; gap: 2px; }
+}
+@media (max-width: 359px) {
+  .meta { padding-right: 6px; }
+  .meta-logo { width: 27px; height: 27px; }
+  .meta-subline, .meta-subline .meta-puzzle-no, .meta-subline .meta-theme-text { font-size: 10.5px; }
+}
+/* Spent dot that was just lost: settle into a light hollow slot instead of the dark-banner slot. */
+.mistakes-strip .shell.spent.just-lost { animation-name: mistakeLostLight; }
+@keyframes mistakeLostLight {
+  0% {
+    transform: scale(1);
+    background: #FF453A;
+    border-color: rgba(255, 255, 255, 0.6);
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35), 0 0 12px rgba(255, 69, 58, 0.7);
+  }
+  28% {
+    transform: scale(1.45);
+    background: #FF6B61;
+    border-color: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3), 0 0 16px rgba(255, 69, 58, 0.8);
+  }
+  62% {
+    transform: scale(0.72);
+    background: rgba(255, 69, 58, 0.45);
+    border-color: rgba(220, 38, 38, 0.5);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
+  }
+  100% {
+    transform: scale(1);
+    background: rgba(15, 23, 42, 0.05);
+    border-color: #94A3B8;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
+  }
+}

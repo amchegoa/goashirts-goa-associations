@@ -1285,8 +1285,6 @@ export default function App() {
   }
 
   const playerName = profile ? `@${profile.username}` : '@guest'
-  // Games and Invite are platform-level tabs, so they show only the goashirts wordmark.
-  const gameHeader = tab !== 'games' && tab !== 'invite'
   const profileDetails = profile && profileDetailsState?.id === profile.id ? profileDetailsState.details : null
   const profileBio = profileDetails?.bio ?? ''
 
@@ -1300,15 +1298,10 @@ export default function App() {
         <header className="topbar">
           <div className="header">
             <div className="header-brand">
-              <a className="wordmark" href="https://goashirts.com" target="_blank" rel="noreferrer">
-                <img src="/goashirts-logo.png" alt="goashirts" />
+              <a className="platform-brand" href="https://goashirts.com" target="_blank" rel="noreferrer" aria-label="goashirts games">
+                <img src="/logos/goashirts-games.png?v=1" alt="" />
+                <span>goashirts games</span>
               </a>
-              {gameHeader && (
-                <span className="header-game">
-                  <img src="/logos/goa-grid.png?v=1" alt="" />
-                  <span>Goa Connect</span>
-                </span>
-              )}
             </div>
             <div className="header-actions">
               {profile && (
@@ -1328,7 +1321,7 @@ export default function App() {
                   {profile.coins}
                 </button>
               )}
-              {gameHeader && (
+              {tab === 'play' && (
                 <button className="rules-btn" type="button" onClick={openRules}>
                   Rules
                 </button>
@@ -1432,37 +1425,25 @@ export default function App() {
         {tab === 'play' && (
           <>
             <section className="meta">
-              <div className="meta-copy">
-                <div className="meta-kicker-row">
-                  <div className="meta-kicker">{mode === 'level' ? `Goa Connect · Starter ${levelId}` : `Goa Connect · Daily #${puzzleNumber}`}</div>
-                  <button className="levels-link" type="button" onClick={() => setTab('levels')}>Levels</button>
+              <div className="meta-row meta-row-top">
+                <div className="meta-brand">
+                  <img className="meta-logo" src="/logos/goa-grid.png?v=1" alt="" />
+                  <div className="meta-copy">
+                    <div className="meta-title-line">
+                      <span className="meta-game-name">Goa Connect</span>
+                      <GradePill grade={puzzle.difficulty_grade} />
+                    </div>
+                    <div className="meta-subline">
+                      <span className="meta-puzzle-no">{mode === 'level' ? `Starter #${levelId}` : `Daily #${puzzleNumber}`}</span>
+                      <span className="meta-sub-sep" aria-hidden="true">·</span>
+                      <span className="meta-theme-text"><span className="meta-theme-label">Theme:</span> <span className="meta-theme-name">{puzzle.name}</span></span>
+                    </div>
+                  </div>
                 </div>
-                <div className="meta-title-row">
-                  <div className="meta-title">{puzzle.name}</div>
-                  <GradePill grade={puzzle.difficulty_grade} />
-                </div>
-              </div>
-              <div className="mistakes">
-                <span
-                  key={mistakeFx ? `mistakes-label-${mistakeFx.tick}` : 'mistakes-label'}
-                  className={`mistakes-label${mistakeFx ? ' hit' : ''}`}
-                >
-                  Mistakes left <span className="mistakes-sep" aria-hidden="true">·</span>{' '}
-                  <b className="mistakes-count">{remainingMistakes}</b>
-                </span>
-                <div className="shells" role="img" aria-label={`${remainingMistakes} mistakes remaining`}>
-                  {Array.from({ length: MAX_MISTAKES }, (_, index) => {
-                    const spent = index >= remainingMistakes
-                    const justLost = spent && mistakeFx !== null && index === mistakeFx.lostIndex
-                    return (
-                      <span
-                        key={justLost ? `lost-${index}-${mistakeFx.tick}` : `dot-${index}`}
-                        className={`shell${spent ? ' spent' : ''}${justLost ? ' just-lost' : ''}`}
-                        aria-hidden="true"
-                      />
-                    )
-                  })}
-                </div>
+                <button className="levels-link" type="button" onClick={() => setTab('levels')} aria-label="All Puzzles">
+                  All Puzzles
+                  <svg className="levels-chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
               </div>
             </section>
 
@@ -1525,6 +1506,31 @@ export default function App() {
                 </div>
               )}
             </section>
+
+            <div className="mistakes-strip">
+              <div className="mistakes">
+                <span
+                  key={mistakeFx ? `mistakes-label-${mistakeFx.tick}` : 'mistakes-label'}
+                  className={`mistakes-label${mistakeFx ? ' hit' : ''}`}
+                >
+                  Mistakes left <span className="mistakes-sep" aria-hidden="true">·</span>{' '}
+                  <b className="mistakes-count">{remainingMistakes}</b>
+                </span>
+                <div className="shells" role="img" aria-label={`${remainingMistakes} mistakes remaining`}>
+                  {Array.from({ length: MAX_MISTAKES }, (_, index) => {
+                    const spent = index >= remainingMistakes
+                    const justLost = spent && mistakeFx !== null && index === mistakeFx.lostIndex
+                    return (
+                      <span
+                        key={justLost ? `lost-${index}-${mistakeFx.tick}` : `dot-${index}`}
+                        className={`shell${spent ? ' spent' : ''}${justLost ? ' just-lost' : ''}`}
+                        aria-hidden="true"
+                      />
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
 
             {game.status === 'playing' ? (
               <div className="actions">
@@ -1717,10 +1723,6 @@ export default function App() {
 
         {tab === 'games' && (
           <section className="panel games-hub">
-            <div className="hub-brand">
-              <img src="/logos/goashirts-games.png?v=1" alt="" />
-              <h2>goashirts Games</h2>
-            </div>
             <article className="game-card live">
               <div className="game-card-head">
                 <img className="game-logo" src="/logos/goa-grid.png?v=1" alt="" />
@@ -1745,10 +1747,10 @@ export default function App() {
                 <span className="mystery-logo" aria-hidden="true">?</span>
                 <div>
                   <div className="soon-badge">Coming Soon</div>
-                  <h3>More Goa Games</h3>
+                  <h3>More Games</h3>
                 </div>
               </div>
-              <p>New daily games are in the works.</p>
+              <p>New games are in the works.</p>
             </article>
 
             <article className="install-card">
