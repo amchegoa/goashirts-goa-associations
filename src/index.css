@@ -2128,8 +2128,8 @@ h1, h2, h3, .meta-title, .panel h2, .modal h2, .invite-hero h2, .result-modal h2
 .result-card-head {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: #CBD5E1;
 }
 
@@ -2960,7 +2960,7 @@ p.profile-bio { box-sizing: border-box; }
   border: 1px solid var(--border);
 }
 .lb-tabs button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 8px;
   border: 0;
   border-radius: 10px;
@@ -4356,9 +4356,10 @@ button.coins-pill:focus-visible {
   letter-spacing: -0.02em;
   line-height: 1.2;
   color: #FFFFFF;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .daily-hero .daily-hero-sub {
   display: block;
@@ -4401,7 +4402,7 @@ button.coins-pill:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 8px;
   border: 0;
   border-radius: 10px;
@@ -4465,10 +4466,13 @@ button.coins-pill:focus-visible {
   font-size: 14px;
   font-weight: 800;
   letter-spacing: -0.01em;
+  line-height: 1.25;
   color: #0F172A;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 .levels-panel .puzzle-row-main span { font-size: 11.5px; font-weight: 700; color: #64748B; }
 .puzzle-row.is-done .puzzle-row-main span { color: #15803D; }
@@ -4486,4 +4490,600 @@ button.coins-pill:focus-visible {
   .levels-panel .puzzle-row { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; }
   .puzzle-num { width: 28px; height: 28px; }
   .levels-panel .puzzle-row-main strong { font-size: 13px; }
+}
+
+
+/* ==========================================================================
+   GAM-49 Batch 1: Studio-grade UI, zero clipping, universal panel scroll
+   ========================================================================== */
+
+/* 1. Studio-grade Top Bar: remove mismatched gray circles & OS emojis */
+.ui-coin-svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.header-actions .coins-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 0;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.header-actions .coins-pill:active {
+  background: #FDE68A;
+}
+.header-utility-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #F1F5F9;
+}
+.header-utility-group .rules-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: none;
+  position: relative;
+}
+.header-utility-group .rules-btn:hover,
+.header-utility-group .rules-btn:active {
+  background: rgba(255, 255, 255, 0.85);
+  color: #0F172A;
+}
+.header-utility-group .audio-menu {
+  display: inline-flex;
+  align-items: center;
+}
+.header-utility-group .audio-menu .icon-btn.sound-toggle-btn {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.header-utility-group .audio-menu .icon-btn.sound-toggle-btn:hover,
+.header-utility-group .audio-menu .icon-btn.sound-toggle-btn:active {
+  background: rgba(255, 255, 255, 0.85);
+  color: #0F172A;
+}
+.header-actions .header-signin {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: none;
+}
+.header-actions .avatar-btn {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+@media (max-width: 359px) {
+  .header-actions { gap: 4px; }
+  .header-actions .coins-pill { height: 30px; min-height: 30px; padding: 0 7px 0 6px; font-size: 12px; gap: 4px; }
+  .header-utility-group .rules-btn { height: 26px; min-height: 26px; padding: 0 8px; font-size: 11.5px; }
+  .header-utility-group .audio-menu .icon-btn.sound-toggle-btn { width: 26px; height: 26px; min-height: 26px; }
+  .header-actions .header-signin { height: 30px; min-height: 30px; padding: 0 9px; font-size: 11.5px; }
+  .header-actions .avatar-btn { width: 30px; height: 30px; min-height: 30px; }
+}
+
+/* 2. Play dark banner: full-width untruncated theme line on Row 2 */
+.meta {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 9px 11px;
+}
+.meta .meta-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.meta .meta-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.meta .meta-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.meta .meta-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.meta .meta-game-name {
+  font-size: 17px;
+  line-height: 1;
+}
+.meta-subline.meta-subline-full {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  width: 100%;
+  min-width: 0;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: normal;
+  overflow: visible;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.meta-subline.meta-subline-full .meta-puzzle-no {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+}
+.meta-subline.meta-subline-full .meta-theme-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.meta-subline.meta-subline-full .meta-theme-label {
+  color: rgba(255, 255, 255, 0.56);
+  font-weight: 600;
+}
+.meta-subline.meta-subline-full .meta-theme-name {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+@media (max-width: 359px) {
+  .meta { padding: 8px 9px; gap: 5px; }
+  .meta .meta-logo { width: 24px; height: 24px; border-radius: 6px; }
+  .meta .meta-game-name { font-size: 15.5px; }
+  .meta-subline.meta-subline-full { padding-top: 4px; font-size: 11px; }
+  .meta-subline.meta-subline-full .meta-puzzle-no,
+  .meta-subline.meta-subline-full .meta-theme-text { font-size: 11px; }
+}
+
+/* 3. Board & Tile width recovery + FitTileText styling */
+.board {
+  padding: 8px;
+  gap: 6px;
+}
+.grid {
+  gap: 5px;
+}
+.tile {
+  padding: 6px 5px;
+}
+.tile .tile-text {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 359px) {
+  .board { padding: 6px; }
+  .grid { gap: 4px; }
+  .tile { padding: 4px 4px; }
+}
+
+/* 4. Short-viewport compression so all 16 tiles + mistakes + action bar fit cleanly */
+@media (max-height: 700px) {
+  .topbar { padding: 5px 8px; border-radius: 15px; }
+  .header { min-height: 34px; }
+  .meta { margin-top: 6px; padding: 7px 10px; gap: 4px; border-radius: 15px; }
+  .meta-subline.meta-subline-full { padding-top: 4px; }
+  .board { margin-top: 6px; padding: 6px; gap: 4px; border-radius: 18px; overflow: visible; }
+  .board-prompt { font-size: 11px; }
+  .tile, .banner { height: clamp(56px, 10.6dvh, 72px); min-height: clamp(56px, 10.6dvh, 72px); }
+  .mistakes-strip { margin-top: 6px; min-height: 18px; }
+  .mistakes-strip + .actions { margin-top: 5px; }
+  .actions { padding: 6px; gap: 5px; border-radius: 16px; }
+  .tabbar { margin-top: 6px; }
+}
+@media (max-height: 600px) {
+  .app { padding-top: 6px; padding-bottom: 6px; }
+  .topbar { padding: 4px 7px; }
+  .meta { margin-top: 4px; padding: 6px 8px; gap: 3px; }
+  .meta .meta-logo { width: 22px; height: 22px; }
+  .meta .meta-game-name { font-size: 14.5px; }
+  .meta .levels-link { min-height: 24px; font-size: 10.5px; padding: 0 6px 0 8px; }
+  .meta-subline.meta-subline-full { padding-top: 3px; font-size: 10.5px; }
+  .meta-subline.meta-subline-full .meta-puzzle-no,
+  .meta-subline.meta-subline-full .meta-theme-text { font-size: 10.5px; }
+  .board { margin-top: 4px; padding: 5px; gap: 3px; }
+  .board-prompt { font-size: 10.5px; }
+  .grid { gap: 4px; }
+  .tile, .banner { height: clamp(50px, 9.8dvh, 58px); min-height: clamp(50px, 9.8dvh, 58px); }
+  .mistakes-strip { margin-top: 4px; }
+  .mistakes-strip + .actions { margin-top: 4px; }
+  .actions { padding: 5px; gap: 4px; }
+  .action-btn { min-height: 42px; }
+  .tabbar { margin-top: 4px; padding: 4px; }
+  .tabbar button { min-height: 42px; }
+}
+
+/* 5. Universal smooth panel scrolling across ALL tabs (Leaderboard, Invite, Profile, Games, All Puzzles) */
+.panel {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: 24px;
+  scrollbar-width: thin;
+}
+.panel > * {
+  flex-shrink: 0;
+}
+.ranks-panel .rank-list {
+  flex: 0 0 auto;
+  min-height: auto;
+  overflow: visible;
+}
+
+/* 6. Tactile Action Bar buttons + unmistakable soft-emerald Free Hint */
+.actions {
+  grid-template-columns: auto auto 1fr auto;
+  gap: 6px;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+}
+.actions.post-game {
+  grid-template-columns: 1fr 1.15fr;
+}
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  background: #F1F5F9;
+  color: #1E293B;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background-color 120ms ease, transform 90ms ease, border-color 120ms ease;
+}
+.action-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.action-btn:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+.action-btn .action-ico {
+  flex: 0 0 auto;
+}
+.action-btn.action-hint {
+  background: #F0FDF4;
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.38);
+}
+.action-btn.action-hint.is-free {
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1.5px solid #6EE7B7;
+  box-shadow: 0 1px 2px rgba(6, 95, 70, 0.06), 0 2px 6px rgba(16, 185, 129, 0.16);
+}
+.action-btn.action-hint .action-ico {
+  color: #059669;
+}
+@media (hover: hover) {
+  .action-btn.action-hint:hover:not(:disabled) {
+    background: #D1FAE5;
+    border-color: #34D399;
+  }
+}
+.action-btn.action-hint:active:not(:disabled) {
+  background: #D1FAE5;
+  border-color: #34D399;
+}
+.action-btn.action-hint:focus-visible {
+  outline: 2px solid #10B981;
+  outline-offset: 2px;
+}
+.hint-coin-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.action-btn.submit {
+  padding: 0 14px;
+  background: #0F172A;
+  color: #FFFFFF;
+  border: 1px solid #0F172A;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+}
+.action-btn.submit:disabled {
+  opacity: 1;
+  background: #E2E8F0;
+  color: #64748B;
+  border-color: #E2E8F0;
+  box-shadow: none;
+}
+@media (max-width: 389px) {
+  .action-btn { padding: 0 8px; font-size: 11.5px; gap: 3px; }
+  .action-btn.submit { padding: 0 12px; }
+}
+@media (max-width: 359px) {
+  .actions { gap: 4px; padding: 5px; }
+  .action-btn { padding: 0 6px; font-size: 10.5px; gap: 3px; min-height: 40px; border-radius: 10px; }
+  .action-btn .action-ico { width: 12px; height: 12px; }
+  .action-btn.action-shuffle .action-ico,
+  .action-btn.action-deselect .action-ico { display: none; }
+  .action-btn.submit { padding: 0 10px; }
+}
+
+/* 7. Compact 1-card visual-first How to Play modal */
+.rules-overlay {
+  align-items: center;
+  padding: 14px;
+}
+.modal.rules-modal.rules-modal-compact {
+  width: min(100%, 376px);
+  max-height: min(90dvh, 520px);
+  padding: 18px 18px 16px;
+  border-radius: 22px;
+  background: #FFFFFF;
+  gap: 0;
+}
+.rules-modal-compact .rules-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.rules-modal-compact .rules-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0F172A;
+}
+.rules-modal-compact .rules-close {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+}
+.rules-demo {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.rules-demo-tiles {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.rules-demo-tiles span {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-bottom: 2px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 7px 2px;
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #0F172A;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rules-demo-arrow {
+  color: #94A3B8;
+  line-height: 0;
+}
+.rules-demo-bar {
+  width: 100%;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--tier-1, #FDE68A);
+  color: var(--tier-1-ink, #78350F);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rules-demo-bar strong {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.rules-demo-bar span {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.88;
+}
+.rules-compact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rules-compact-list li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 13.5px;
+  line-height: 1.38;
+  color: #334155;
+}
+.rules-compact-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #4F46E5;
+}
+.rules-compact-list li strong {
+  color: #0F172A;
+  font-weight: 800;
+}
+.rules-scoring-compact {
+  margin-top: 10px;
+}
+.rules-scoring-link {
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  min-height: 28px;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rules-scoring-grid {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: #475569;
+}
+.rules-scoring-grid b {
+  color: #0F172A;
+  font-weight: 800;
+}
+.rules-modal-compact .rules-actions {
+  margin-top: 14px;
+}
+.rules-modal-compact .rules-next {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 13px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+@media (max-width: 359px) {
+  .modal.rules-modal.rules-modal-compact { padding: 14px 14px 12px; }
+  .rules-modal-compact .rules-head { margin-bottom: 8px; }
+  .rules-modal-compact .rules-head h2 { font-size: 18px; }
+  .rules-demo { padding: 8px; gap: 5px; margin-bottom: 10px; }
+  .rules-demo-tiles span { font-size: 8.5px; padding: 6px 1px; }
+  .rules-demo-bar { padding: 6px 8px; }
+  .rules-demo-bar span { font-size: 9px; }
+  .rules-compact-list { gap: 6px; }
+  .rules-compact-list li { font-size: 12.5px; line-height: 1.32; }
+  .rules-modal-compact .rules-actions { margin-top: 10px; }
+  .rules-modal-compact .rules-next { min-height: 40px; font-size: 13.5px; }
+}
+
+/* GAM-49 Batch 2: keep Result modal actions visible on short phones */
+@media (max-height: 700px) {
+  .overlay:has(.result-modal) { padding: 8px; }
+  .result-modal { max-height: calc(100dvh - 16px); padding: 8px 12px calc(10px + var(--safe-bottom)); }
+  .result-modal .result-head { min-height: 40px; }
+  .result-modal h2 { font-size: 21px; }
+  .result-modal .result-badge { margin: 4px auto 6px; padding: 4px 11px 4px 10px; }
+  .result-modal .result-card { margin: 4px 0 6px; padding: 10px; }
+  .result-modal .result-card-player { margin: 6px 0; }
+  .result-modal .result-card-mosaic { gap: 4px; margin: 6px 0; }
+  .result-modal .result-card-row { gap: 4px; }
+  .result-modal .result-card-tile { width: 20px; height: 20px; border-radius: 6px; }
+  .result-modal .result-card-stats { margin-top: 6px; }
+  .result-modal .result-card-stats span { padding: 4px 4px; }
+  .result-modal .result-card-foot { margin-top: 6px; }
+  .result-modal .streak-nudge { margin: 0 0 6px; }
+  .result-modal .modal-actions { gap: 6px; }
+}
+@media (max-height: 600px), (max-width: 340px) {
+  .result-modal { padding: 6px 10px calc(8px + var(--safe-bottom)); }
+  .result-modal .result-head { min-height: 36px; }
+  .result-modal h2 { font-size: 20px; }
+  .result-modal .result-badge { margin: 2px auto 4px; }
+  .result-modal .result-card { margin: 2px 0 4px; padding: 8px 10px; }
+  .result-modal .result-card-player { margin: 4px 0; }
+  .result-modal .result-card-mosaic { gap: 3px; margin: 4px 0; }
+  .result-modal .result-card-tile { width: 17px; height: 17px; border-radius: 5px; }
+  .result-modal .result-card-stats span { padding: 3px 4px; }
+  .result-modal .result-card-stats b { font-size: 14px; }
+  .result-modal .result-card-foot { margin-top: 4px; }
+  .result-modal .streak-nudge { margin: 0 0 4px; font-size: 11.5px; }
+  .result-modal .modal-actions { gap: 6px; }
+  .result-modal .modal-actions .primary-btn,
+  .result-modal .modal-actions .secondary-btn { min-height: 42px; }
 }

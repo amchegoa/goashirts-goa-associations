@@ -83,7 +83,7 @@ function paintBackdrop(ctx: CanvasRenderingContext2D) {
 }
 
 function paintHeader(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
-  roundRect(ctx, 64, 52, 208, 60, 30)
+  roundRect(ctx, 64, 52, 306, 60, 30)
   ctx.fillStyle = 'rgba(248, 250, 252, 0.12)'
   ctx.fill()
   ctx.strokeStyle = 'rgba(248, 250, 252, 0.24)'
@@ -93,7 +93,7 @@ function paintHeader(ctx: CanvasRenderingContext2D, options: ShareCardOptions) {
   ctx.font = '800 28px "Plus Jakarta Sans", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('goashirts', 168, 82)
+  ctx.fillText('goashirts games', 217, 82)
 
   const label =
     options.mode === 'daily' ? `GOA CONNECT · DAILY #${options.puzzleNumber}` : `GOA CONNECT · LEVEL #${options.puzzleNumber}`

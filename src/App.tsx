@@ -149,10 +149,118 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function hintButtonLabel(freeHintsLeft: number, hintsBalance: number): string {
-  if (freeHintsLeft > 0) return 'Free Hint · 1'
-  if (hintsBalance > 0) return `Hint · ${hintsBalance}`
-  return 'Hint · 15🪙'
+function CoinIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg className="ui-coin-svg" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="7" fill="#F59E0B" />
+      <circle cx="8" cy="8" r="4.6" fill="none" stroke="#FEF3C7" strokeWidth="1.4" />
+    </svg>
+  )
+}
+
+function SpeakerIcon({ muted }: { muted: boolean }) {
+  return muted ? (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H3v6h3l5 4V5z" />
+      <path d="m22 9-6 6" />
+      <path d="m16 9 6 6" />
+    </svg>
+  ) : (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H3v6h3l5 4V5z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.8 5.5a9.2 9.2 0 0 1 0 13" />
+    </svg>
+  )
+}
+
+function ShuffleIcon() {
+  return (
+    <svg className="action-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 3h5v5" />
+      <path d="M4 20 21 3" />
+      <path d="M21 16v5h-5" />
+      <path d="m15 15 6 6" />
+      <path d="m4 4 5 5" />
+    </svg>
+  )
+}
+
+function DeselectIcon() {
+  return (
+    <svg className="action-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15 9-6 6" />
+      <path d="m9 9 6 6" />
+    </svg>
+  )
+}
+
+function HintIcon() {
+  return (
+    <svg className="action-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 18h6" />
+      <path d="M10 22h4" />
+      <path d="M12 2a7 7 0 0 0-4 12.7V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-1.3A7 7 0 0 0 12 2z" />
+    </svg>
+  )
+}
+
+function FitTileText({ word }: { word: string }) {
+  const spanRef = useRef<HTMLSpanElement | null>(null)
+
+  useLayoutEffect(() => {
+    const el = spanRef.current
+    if (!el) return
+    const parent = el.parentElement
+    if (!parent) return
+
+    const fit = () => {
+      const tokens = word.trim().split(/\s+/).length
+      let size =
+        word.length >= 13 || tokens >= 3
+          ? 11.5
+          : tokens === 2 || word.length >= 9
+            ? 12.5
+            : word.length >= 8
+              ? 13.5
+              : 14.5
+      el.style.wordBreak = 'keep-all'
+      el.style.overflowWrap = 'normal'
+      el.style.fontSize = `${size}px`
+
+      const maxH = Math.max(24, parent.clientHeight - 8)
+      while ((el.scrollWidth > el.clientWidth - 2 || el.scrollHeight > maxH) && size > 9.5) {
+        size = Math.round((size - 0.5) * 10) / 10
+        el.style.fontSize = `${size}px`
+      }
+
+      if (el.scrollWidth > el.clientWidth - 1) {
+        el.style.wordBreak = 'break-word'
+        el.style.overflowWrap = 'anywhere'
+        while ((el.scrollWidth > el.clientWidth + 0.5 || el.scrollHeight > maxH) && size > 8.5) {
+          size = Math.round((size - 0.5) * 10) / 10
+          el.style.fontSize = `${size}px`
+        }
+      }
+    }
+
+    fit()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null
+    ro?.observe(parent)
+    let cancelled = false
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) fit()
+      })
+    }
+    return () => {
+      cancelled = true
+      ro?.disconnect()
+    }
+  }, [word])
+
+  return <span ref={spanRef} className="tile-text">{word}</span>
 }
 
 function GradePill({ grade }: { grade: DifficultyGrade }) {
@@ -214,7 +322,6 @@ export default function App() {
   const [guestLog, setGuestLog] = useState(boot.guestLog)
   const [showResults, setShowResults] = useState(boot.dailyGame?.status === 'won' || boot.dailyGame?.status === 'lost')
   const [rulesOpen, setRulesOpen] = useState(() => !hasSeenRules())
-  const [rulesPage, setRulesPage] = useState<1 | 2>(1)
   const [scoringOpen, setScoringOpen] = useState(false)
   const [lastScore, setLastScore] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -1265,7 +1372,6 @@ export default function App() {
   }
 
   const openRules = () => {
-    setRulesPage(1)
     setScoringOpen(false)
     setRulesOpen(true)
   }
@@ -1326,25 +1432,26 @@ export default function App() {
                     setCoinsOpen(true)
                   }}
                 >
-                  <span className="coin-dot" />
-                  {profile.coins}
+                  <CoinIcon size={14} />
+                  <span>{profile.coins}</span>
                 </button>
               )}
-              {tab === 'play' && (
-                <button className="rules-btn" type="button" onClick={openRules}>
-                  Rules
-                </button>
-              )}
-              <div className="audio-menu">
-                <button
-                  className="icon-btn"
-                  type="button"
-                  aria-label="Music and sound settings"
-                  aria-expanded={audioMenuOpen}
-                  onClick={() => setAudioMenuOpen((value) => !value)}
-                >
-                  {muted && !musicOn ? '🔇' : '🔊'}
-                </button>
+              <div className="header-utility-group">
+                {tab === 'play' && (
+                  <button className="rules-btn" type="button" onClick={openRules}>
+                    Rules
+                  </button>
+                )}
+                <div className="audio-menu">
+                  <button
+                    className="icon-btn sound-toggle-btn"
+                    type="button"
+                    aria-label="Music and sound settings"
+                    aria-expanded={audioMenuOpen}
+                    onClick={() => setAudioMenuOpen((value) => !value)}
+                  >
+                    <SpeakerIcon muted={muted && !musicOn} />
+                  </button>
                 {audioMenuOpen && (
                   <div className="audio-popover" role="dialog" aria-label="Audio settings">
                     <button type="button" onClick={() => setMusicOn((value) => !value)}>
@@ -1357,6 +1464,7 @@ export default function App() {
                     </button>
                   </div>
                 )}
+                </div>
               </div>
               {!profile && (
                 <button className="account-btn header-signin" type="button" onClick={() => setAuthOpen(true)}>
@@ -1437,22 +1545,20 @@ export default function App() {
               <div className="meta-row meta-row-top">
                 <div className="meta-brand">
                   <img className="meta-logo" src="/logos/goa-grid.png?v=1" alt="" />
-                  <div className="meta-copy">
-                    <div className="meta-title-line">
-                      <span className="meta-game-name">Goa Connect</span>
-                      <GradePill grade={puzzle.difficulty_grade} />
-                    </div>
-                    <div className="meta-subline">
-                      <span className="meta-puzzle-no">{mode === 'level' ? `Starter #${levelId}` : `Daily #${puzzleNumber}`}</span>
-                      <span className="meta-sub-sep" aria-hidden="true">·</span>
-                      <span className="meta-theme-text"><span className="meta-theme-label">Theme:</span> <span className="meta-theme-name">{puzzle.name}</span></span>
-                    </div>
+                  <div className="meta-title-line">
+                    <span className="meta-game-name">Goa Connect</span>
+                    <GradePill grade={puzzle.difficulty_grade} />
                   </div>
                 </div>
                 <button className="levels-link" type="button" onClick={() => setTab('levels')} aria-label="All Puzzles">
                   All Puzzles
                   <svg className="levels-chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
+              </div>
+              <div className="meta-subline meta-subline-full">
+                <span className="meta-puzzle-no">{mode === 'level' ? `Starter #${levelId}` : `Daily #${puzzleNumber}`}</span>
+                <span className="meta-sub-sep" aria-hidden="true">·</span>
+                <span className="meta-theme-text"><span className="meta-theme-label">Theme:</span> <span className="meta-theme-name">{puzzle.name}</span></span>
               </div>
             </section>
 
@@ -1508,7 +1614,7 @@ export default function App() {
                         onClick={() => onTile(word)}
                         disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}
                       >
-                        <span>{word}</span>
+                        <FitTileText word={word} />
                       </button>
                     )
                   })}
@@ -1543,17 +1649,46 @@ export default function App() {
 
             {game.status === 'playing' ? (
               <div className="actions">
-                <button className="action-btn" type="button" onClick={onShuffle} disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}>
-                  Shuffle
+                <button
+                  className="action-btn action-shuffle"
+                  type="button"
+                  onClick={onShuffle}
+                  disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}
+                >
+                  <ShuffleIcon />
+                  <span>Shuffle</span>
                 </button>
-                <button className="action-btn" type="button" onClick={() => setGame((current) => deselectAll(current))} disabled={solveHop.length > 0 || gliding.length > 0 || celebrating}>
-                  Deselect
+                <button
+                  className="action-btn action-deselect"
+                  type="button"
+                  onClick={() => setGame((current) => deselectAll(current))}
+                  disabled={game.selected.length === 0 || solveHop.length > 0 || gliding.length > 0 || celebrating}
+                >
+                  <DeselectIcon />
+                  <span>Deselect</span>
                 </button>
-                <button className="action-btn" type="button" onClick={onHint} disabled={lifeOfferOpen || celebrating || solveHop.length > 0 || gliding.length > 0}>
-                  {hintButtonLabel(game.freeHintsLeft ?? 1, hintsBalance)}
+                <button
+                  className={`action-btn action-hint${(game.freeHintsLeft ?? 1) > 0 ? ' is-free' : ''}`}
+                  type="button"
+                  onClick={onHint}
+                  disabled={lifeOfferOpen || celebrating || solveHop.length > 0 || gliding.length > 0}
+                >
+                  <HintIcon />
+                  {(game.freeHintsLeft ?? 1) > 0 ? (
+                    <span>Hint · 1 free</span>
+                  ) : hintsBalance > 0 ? (
+                    <span>Hint · {hintsBalance}</span>
+                  ) : (
+                    <span className="hint-coin-label">Hint · 15<CoinIcon size={12} /></span>
+                  )}
                 </button>
-                <button className="action-btn submit" type="button" onClick={onSubmit} disabled={game.selected.length !== 4 || lifeOfferOpen || celebrating || solveHop.length > 0 || gliding.length > 0}>
-                  Submit
+                <button
+                  className="action-btn submit"
+                  type="button"
+                  onClick={onSubmit}
+                  disabled={game.selected.length !== 4 || lifeOfferOpen || celebrating || solveHop.length > 0 || gliding.length > 0}
+                >
+                  <span>Submit</span>
                 </button>
               </div>
             ) : (
@@ -2008,84 +2143,68 @@ export default function App() {
       {rulesOpen && (
         <div className="overlay rules-overlay" onClick={dismissRules}>
           <div
-            className={rulesPage === 2 && scoringOpen ? 'modal rules-modal rules-modal-pages scoring-open' : 'modal rules-modal rules-modal-pages'}
+            className="modal rules-modal rules-modal-compact"
             role="dialog"
             aria-modal="true"
             aria-labelledby="rules-title"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="rules-head">
-              <div>
-                <h2 id="rules-title">{rulesPage === 1 ? 'How to Play' : 'Hints & daily'}</h2>
-                <div className="rules-step">{rulesPage} of 2</div>
-              </div>
+              <h2 id="rules-title">How to Play</h2>
               <button className="rules-close" type="button" aria-label="Close rules" onClick={dismissRules}>
                 ×
               </button>
             </div>
-            <div className="rules-dots" aria-hidden="true">
-              <i className={rulesPage === 1 ? 'on' : ''} />
-              <i className={rulesPage === 2 ? 'on' : ''} />
-            </div>
             <div className="rules-body">
-              {rulesPage === 1 ? (
-                <>
-                  <p className="rules-lead">Find 4 groups of 4 Goan words that belong together.</p>
-                  <ol className="rules-cards">
-                    <li><span className="rules-num">1</span><span>Tap 4 words, then tap Submit.</span></li>
-                    <li><span className="rules-num">2</span><span>A correct group locks in and shows its connection.</span></li>
-                    <li><span className="rules-num">3</span><span>You can make 4 mistakes. The 4th one ends the puzzle.</span></li>
-                    <li><span className="rules-num">4</span><span>If 3 of your 4 words belong together, you’ll see “One away!”</span></li>
-                  </ol>
-                </>
-              ) : (
-                <>
-                  <ol className="rules-cards">
-                    <li><span className="rules-num">1</span><span>Shuffle mixes the tiles. Deselect clears your picks.</span></li>
-                    <li><span className="rules-num">2</span><span>Each puzzle has 1 free hint. Extra hints cost 15 coins.</span></li>
-                    <li><span className="rules-num">3</span><span>Today’s Daily is the one that counts for your streak and ranks.</span></li>
-                    <li><span className="rules-num">4</span><span>Guests can play 3 free puzzles. Sign in to keep going.</span></li>
-                  </ol>
-                  <div className={scoringOpen ? 'rules-scoring open' : 'rules-scoring'}>
-                    <button
-                      className="rules-scoring-toggle"
-                      type="button"
-                      aria-expanded={scoringOpen}
-                      aria-controls="rules-scoring-body"
-                      onClick={() => setScoringOpen((open) => !open)}
-                    >
-                      <span>How scoring works</span>
-                      <span className="rules-scoring-chev" aria-hidden="true">{scoringOpen ? '⌃' : '⌄'}</span>
-                    </button>
-                    {scoringOpen && (
-                      <div className="rules-scoring-body" id="rules-scoring-body">
-                        <div><span>Start</span><b>400 pts</b></div>
-                        <div><span>No mistakes</span><b>+220</b></div>
-                        <div><span>Each mistake</span><b>−45</b></div>
-                        <div><span>Each hint</span><b>−20</b></div>
-                        <div><span>Streak bonus</span><b>up to 1.7×</b></div>
-                      </div>
-                    )}
+              <div className="rules-demo" aria-label="Example: 4 Goa words form a group called Goan Food">
+                <div className="rules-demo-tiles">
+                  <span>SOLKADI</span>
+                  <span>FISH THALI</span>
+                  <span>POEE</span>
+                  <span>KHATKHATE</span>
+                </div>
+                <div className="rules-demo-arrow" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <path d="M8 2.5v10M4.5 9.5 8 13l3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
+                <div className="rules-demo-bar">
+                  <strong>GOAN FOOD</strong>
+                  <span>SOLKADI · FISH THALI · POEE · KHATKHATE</span>
+                </div>
+              </div>
+              <ul className="rules-compact-list">
+                <li><strong>Pick 4 connected Goa words</strong> and tap <strong>Submit</strong>.</li>
+                <li><strong>4 mistakes max</strong> — <strong>“One away!”</strong> means 3 of 4 match.</li>
+                <li><strong>Solve Today’s Daily</strong> to build your streak and earn Coins.</li>
+              </ul>
+              <div className="rules-scoring-compact">
+                <button
+                  className="rules-scoring-link"
+                  type="button"
+                  aria-expanded={scoringOpen}
+                  aria-controls="rules-scoring-body"
+                  onClick={() => setScoringOpen((open) => !open)}
+                >
+                  <span>{scoringOpen ? 'Hide scoring' : 'How scoring works'}</span>
+                  <span aria-hidden="true">{scoringOpen ? '▴' : '▾'}</span>
+                </button>
+                {scoringOpen && (
+                  <div className="rules-scoring-grid" id="rules-scoring-body">
+                    <span>Start <b>400</b></span>
+                    <span>No mistakes <b>+220</b></span>
+                    <span>Mistake <b>−45</b></span>
+                    <span>Hint <b>−20</b></span>
+                    <span>Streak <b>up to 1.7×</b></span>
                   </div>
-                </>
-              )}
+                )}
+              </div>
             </div>
-            {rulesPage === 1 ? (
-              <div className="rules-actions">
-                <button className="rules-next" type="button" onClick={() => setRulesPage(2)}>
-                  Next
-                </button>
-              </div>
-            ) : (
-              <div className="rules-actions">
-                <button className="rules-back" type="button" onClick={() => setRulesPage(1)}>
-                  Back
-                </button>
-                <button className="rules-next" type="button" onClick={dismissRules}>
-                  Got it, let’s play
-                </button>
-              </div>
-            )}
+            <div className="rules-actions">
+              <button className="rules-next" type="button" onClick={dismissRules}>
+                Let’s Play
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -2325,11 +2444,11 @@ export default function App() {
               <>
                 {authGate && (
                   <p className="auth-gate-banner">
-                    Loved those 3 puzzles? Sign in free to unlock all remaining levels, save your streak &amp; join the leaderboard.
+                    Loved those 3 puzzles? Sign in free to unlock All Puzzles, save your streak &amp; join the leaderboard.
                   </p>
                 )}
                 <h2>{authMode === 'register' ? 'Sign In / Create Account' : 'Welcome back'}</h2>
-                <p>{authGate ? 'One tap with Google, or a quick username, and the next puzzle starts right away.' : 'Save your streak, score, and solved boards. Guests can play today’s puzzle plus Levels 1 and 2 for free.'}</p>
+                <p>{authGate ? 'One tap with Google, or a quick username, and the next puzzle starts right away.' : 'Save your streak, score, and solved boards. Guests can play today’s puzzle plus Starter #1 and #2 for free.'}</p>
                 {googleClientId && (
                   <>
                     <button
