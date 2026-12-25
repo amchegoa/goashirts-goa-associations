@@ -91,7 +91,6 @@ import {
   recordDailyResult,
   recordLevelResult,
   savePersist,
-  winPercent,
   clearLegacyProfileBio,
   readLegacyProfileBio,
 } from './game/storage'
@@ -133,6 +132,12 @@ function tileClass(word: string): string {
   if (tokens === 2 || word.length >= 9) return 'tile-sm'
   if (word.length >= 8) return 'tile-md'
   return 'tile-lg'
+}
+
+function formatPastDailyDate(istDate: string): string {
+  const [y, m, d] = istDate.split('-').map(Number)
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `${d} ${months[(m || 1) - 1]} ${y}`
 }
 
 function starsLabel(stars: number): string {
@@ -200,6 +205,8 @@ export default function App() {
   })
   const [stats, setStats] = useState(boot.dailyStats)
   const [levels, setLevels] = useState(boot.levels)
+  const [puzzleListTab, setPuzzleListTab] = useState<'starter' | 'past'>('starter')
+  const levelsPanelRef = useRef<HTMLElement | null>(null)
   const [hintsBalance, setHintsBalance] = useState(boot.hintsBalance)
   const [totalScore, setTotalScore] = useState(boot.totalScore)
   const [guestCards, setGuestCards] = useState<GuestCard[]>(boot.guestCards)
@@ -1250,6 +1257,8 @@ export default function App() {
   })
   const starterPuzzles = PUZZLES.filter((item) => item.id <= STARTER_LEVEL_COUNT)
   const starterSolved = starterPuzzles.filter((item) => levels[String(item.id)]?.completed).length
+  const dailyRecord = levels[String(dailyPuzzle.id)]
+  const dailyDone = Boolean(dailyRecord?.completed)
   const dismissRules = () => {
     markRulesSeen()
     setRulesOpen(false)
@@ -1562,103 +1571,141 @@ export default function App() {
         )}
 
         {tab === 'levels' && (
-          <section className="panel">
+          <section className="panel levels-panel" ref={levelsPanelRef}>
             <div className="panel-head">
-              <h2>Levels</h2>
+              <h2>All Puzzles</h2>
               <span className="solved-count">{starterSolved} / {STARTER_LEVEL_COUNT} Starter</span>
             </div>
-            <div className="stats-row">
-              <div className="stat"><b>{stats.streak}</b><span>Streak</span></div>
-              <div className="stat"><b>{stats.gamesPlayed}</b><span>Played</span></div>
-              <div className="stat"><b>{winPercent(stats)}%</b><span>Win</span></div>
-              <div className="stat"><b>{totalScore}</b><span>Score</span></div>
-            </div>
 
-            <div className="levels-section">
-              <h3>Today&apos;s Daily</h3>
-              <button className="level-card daily-card" type="button" onClick={startDaily}>
-                <div>
-                  <strong>Daily #{dailyNumber}. {dailyPuzzle.name}</strong>
-                  <span>Play today&apos;s board</span>
-                </div>
-                <div className="level-side">
-                  <span className="ranked-badge">Counts for Daily Leaderboard & Streak</span>
-                  <GradePill grade={dailyPuzzle.difficulty_grade} />
-                </div>
+            <button className={`daily-hero${dailyDone ? ' is-done' : ''}`} type="button" onClick={startDaily}>
+                  <div className="daily-hero-body">
+                    <div className="daily-hero-top">
+                      <span className="daily-hero-pill">★ TODAY&apos;S DAILY</span>
+                      <GradePill grade={dailyPuzzle.difficulty_grade} />
+                    </div>
+                    <strong className="daily-hero-title">Daily #{dailyNumber} · {dailyPuzzle.name}</strong>
+                    <span className="daily-hero-sub">
+                      {dailyDone && dailyRecord
+                        ? `${dailyRecord.won ? 'Solved' : 'Finished'} · ${starsLabel(dailyRecord.stars)} · ${countLabel(dailyRecord.mistakes, 'mistake')} · ${dailyRecord.score} pts`
+                        : 'Daily Leaderboard · Streak · Coins'}
+                    </span>
+                  </div>
+                  <span className="daily-hero-go">
+                    {dailyDone ? 'View' : 'Play'}
+                    <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </span>
+            </button>
+
+            <div className="puzzle-tabs" role="tablist" aria-label="Puzzle lists">
+              <button
+                type="button"
+                role="tab"
+                id="puzzle-tab-starter"
+                aria-selected={puzzleListTab === 'starter'}
+                aria-controls="puzzle-list-panel"
+                className={puzzleListTab === 'starter' ? 'active' : ''}
+                onClick={() => setPuzzleListTab('starter')}
+              >
+                Starter Pack <span className="puzzle-tab-count">{STARTER_LEVEL_COUNT}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="puzzle-tab-past"
+                aria-selected={puzzleListTab === 'past'}
+                aria-controls="puzzle-list-panel"
+                className={puzzleListTab === 'past' ? 'active' : ''}
+                onClick={() => setPuzzleListTab('past')}
+              >
+                Past Dailies <span className="puzzle-tab-count">{pastDailyDates.length}</span>
               </button>
             </div>
 
-            {pastDailyDates.length > 0 && (
-              <div className="levels-section">
-                <h3>Past Dailies</h3>
-                <div className="level-list">
-                  {[...pastDailyDates].reverse().map((date) => {
-                    const item = getDailyPuzzleForDate(date)
-                    const number = getDailyPuzzleNumberForDate(date)
+            <div
+              className="puzzle-list-panel"
+              id="puzzle-list-panel"
+              role="tabpanel"
+              aria-labelledby={puzzleListTab === 'starter' ? 'puzzle-tab-starter' : 'puzzle-tab-past'}
+            >
+              {puzzleListTab === 'past' ? (
+                pastDailyDates.length > 0 ? (
+                  <div className="level-list puzzle-rows">
+                    {[...pastDailyDates].reverse().map((date) => {
+                      const item = getDailyPuzzleForDate(date)
+                      const number = getDailyPuzzleNumberForDate(date)
+                      const record = levels[String(item.id)]
+                      const done = Boolean(record?.completed)
+                      const locked = !profile && !done
+                      return (
+                        <button
+                          key={date}
+                          className={`level-card puzzle-row${done ? ' is-done' : ''}${locked ? ' is-locked' : ''}`}
+                          type="button"
+                          onClick={() => {
+                            if (!profile) {
+                              openGuestGate(item.id)
+                              return
+                            }
+                            startPastDaily(date)
+                          }}
+                        >
+                          <span className="puzzle-num" aria-hidden="true">{done ? '✓' : `#${number}`}</span>
+                          <div className="puzzle-row-main">
+                            <strong>Daily #{number} · {item.name}</strong>
+                            <span>
+                              {done && record
+                                ? `${starsLabel(record.stars)} · ${countLabel(record.mistakes, 'mistake')} · ${record.score} pts`
+                                : locked
+                                  ? '🔒 Sign in to unlock'
+                                  : formatPastDailyDate(date)}
+                            </span>
+                          </div>
+                          <div className="level-side">
+                            <GradePill grade={item.difficulty_grade} />
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="puzzle-empty">Past Dailies appear here from tomorrow.</p>
+                )
+              ) : (
+                <div className="level-list puzzle-rows">
+                  {starterPuzzles.map((item) => {
                     const record = levels[String(item.id)]
+                    const done = Boolean(record?.completed)
+                    const locked = !profile && !isGuestFreeLevel(item.id)
                     return (
                       <button
-                        key={date}
-                        className="level-card"
+                        key={item.id}
+                        className={`level-card puzzle-row${done ? ' is-done' : ''}${locked ? ' is-locked' : ''}`}
                         type="button"
-                        onClick={() => {
-                          if (!profile) {
-                            openGuestGate(item.id)
-                            return
-                          }
-                          startPastDaily(date)
-                        }}
+                        onClick={() => openLevelForPlayer(item.id)}
+                        aria-label={locked ? `Starter #${item.id}. ${item.name}. Locked, sign in to play` : undefined}
                       >
-                        <div>
-                          <strong>{record?.completed ? '✓ ' : ''}Daily #{number}. {item.name}</strong>
-                          <span>{record?.completed ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts` : !profile ? '🔒 Sign in to unlock' : date}</span>
+                        <span className="puzzle-num" aria-hidden="true">{done ? '✓' : item.id}</span>
+                        <div className="puzzle-row-main">
+                          <strong>Starter #{item.id} · {item.name}</strong>
+                          <span>
+                            {done && record
+                              ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts`
+                              : locked
+                                ? '🔒 Sign in to unlock'
+                                : !profile
+                                  ? 'Free'
+                                  : 'Ready to play'}
+                          </span>
                         </div>
-                        <div className="level-side">
+                        <div className="level-side puzzle-row-side">
                           <GradePill grade={item.difficulty_grade} />
+                          <span className={`badge puzzle-stars${done ? ' earned' : ''}`}>{record ? starsLabel(record.stars) : '☆☆☆'}</span>
                         </div>
                       </button>
                     )
                   })}
                 </div>
-              </div>
-            )}
-
-            <div className="levels-section">
-              <h3>Starter Pack (30 Levels)</h3>
-              <div className="level-list">
-                {starterPuzzles.map((item) => {
-                  const record = levels[String(item.id)]
-                  return (
-                    <button
-                      key={item.id}
-                      className="level-card"
-                      type="button"
-                      onClick={() => openLevelForPlayer(item.id)}
-                      aria-label={!profile && !isGuestFreeLevel(item.id) ? `Level ${item.id}. ${item.name}. Locked, sign in to play` : undefined}
-                    >
-                      <div>
-                        <strong>
-                          {record?.completed ? '✓ ' : ''}
-                          {item.id}. {item.name}
-                        </strong>
-                        <span>
-                          {record?.completed
-                            ? `${countLabel(record.mistakes, 'mistake')} · ${record.score} pts`
-                            : !profile && !isGuestFreeLevel(item.id)
-                              ? '🔒 Sign in to unlock'
-                              : !profile
-                                ? 'Free to play'
-                                : 'Ready to play'}
-                        </span>
-                      </div>
-                      <div className="level-side">
-                        <GradePill grade={item.difficulty_grade} />
-                        <div className="badge">{record ? starsLabel(record.stars) : '☆☆☆'}</div>
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
+              )}
             </div>
           </section>
         )}
