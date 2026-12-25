@@ -5135,3 +5135,121 @@ button.coins-pill:focus-visible {
 .auth-form input:disabled {
   opacity: 0.65;
 }
+
+/* GAM-52: clear free-hint -> coin hint flow */
+.hint-used-note {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.hint-used-note.is-warn {
+  background: #FFF7ED;
+  border-color: #FDBA74;
+  color: #9A3412;
+}
+.action-btn.action-hint.is-coin {
+  background: #FFFBEB;
+  color: #92400E;
+  border: 1.5px solid #F59E0B;
+  box-shadow: 0 1px 2px rgba(146, 64, 14, 0.06), 0 2px 6px rgba(245, 158, 11, 0.18);
+}
+.action-btn.action-hint.is-coin .action-ico { color: #D97706; }
+@media (hover: hover) {
+  .action-btn.action-hint.is-coin:hover:not(:disabled) {
+    background: #FEF3C7;
+    border-color: #D97706;
+  }
+}
+.action-btn.action-hint.is-coin:active:not(:disabled) {
+  background: #FEF3C7;
+  border-color: #D97706;
+}
+.action-btn.action-hint.is-coin:focus-visible {
+  outline: 2px solid #F59E0B;
+  outline-offset: 2px;
+}
+.action-btn.action-hint.is-saved {
+  background: #FFFBEB;
+  color: #92400E;
+  border: 1.5px solid #FCD34D;
+}
+.action-btn.action-hint.is-saved .action-ico { color: #D97706; }
+.action-btn.action-hint:disabled {
+  background: #F1F5F9;
+  color: #64748B;
+  border-color: #E2E8F0;
+}
+.action-btn.action-hint:disabled .action-ico { color: #94A3B8; }
+
+/* GAM-52: Back to Puzzle + Play return cue */
+.back-to-puzzle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  background: #0F172A;
+  color: #FFFFFF;
+  border: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+.back-to-puzzle-btn:active { transform: scale(0.97); }
+.levels-panel .panel-head { align-items: center; margin-bottom: 4px; }
+.levels-subhead { display: flex; justify-content: flex-end; padding: 0 2px; margin-bottom: 10px; }
+.profile-head-row {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.profile-head-row h2 { margin: 0; }
+.tabbar button.play-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: #ECFDF5;
+  color: #065F46;
+  box-shadow: inset 0 0 0 1.5px #6EE7B7;
+}
+.tabbar button.play-return .play-return-ico { flex: 0 0 auto; }
+.tabbar button.play-return .play-return-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10B981;
+}
+@media (max-width: 359px) {
+  .tabbar button.play-return { gap: 2px; }
+  .tabbar button.play-return .play-return-dot { width: 5px; height: 5px; }
+  .back-to-puzzle-btn { font-size: 12px; padding: 0 10px 0 8px; }
+  .hint-used-note { font-size: 11.5px; }
+}
+
+/* GAM-52: keep the hint note from pushing the grid over the mistakes row on shorter phones.
+   While a hint is showing, the "Group 4 connected Goa words" prompt steps aside. */
+@media (max-height: 760px) {
+  .board:has(.hint-strip) .board-prompt,
+  .board:has(.hint-used-note) .board-prompt { display: none; }
+}
+@media (max-height: 700px) {
+  .board:has(.hint-used-note) .tile { height: clamp(50px, 9.4dvh, 66px); min-height: clamp(50px, 9.4dvh, 66px); }
+  .hint-used-note { padding: 5px 10px; }
+}
+@media (max-height: 600px) {
+  .board:has(.hint-used-note) .tile { height: clamp(44px, 8.6dvh, 52px); min-height: clamp(44px, 8.6dvh, 52px); }
+  .hint-used-note { margin-top: 4px; padding: 4px 8px; }
+}

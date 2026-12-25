@@ -124,6 +124,15 @@ export function clearFeedback(state: GameState): GameState {
   return { ...state, shake: false, toast: null }
 }
 
+/** True when another hint can still reveal something on this puzzle. */
+export function canRevealHint(puzzle: Puzzle, state: GameState): boolean {
+  if (state.status !== 'playing') return false
+  const nextCategory = unsolvedCategories(puzzle, state)[0]
+  if (!nextCategory) return false
+  if (state.hintLevel === 0 || state.hintTitle !== nextCategory.title) return true
+  return state.hintLevel === 1
+}
+
 export function applyHint(puzzle: Puzzle, state: GameState): GameState {
   if (state.status !== 'playing') return state
   const nextCategory = unsolvedCategories(puzzle, state)[0]

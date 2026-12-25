@@ -68,6 +68,7 @@ import {
 } from './game/daily'
 import {
   applyHint,
+  canRevealHint,
   createGame,
   deselectAll,
   shuffleRemaining,
@@ -192,6 +193,15 @@ function DeselectIcon() {
       <circle cx="12" cy="12" r="9" />
       <path d="m15 9-6 6" />
       <path d="m9 9 6 6" />
+    </svg>
+  )
+}
+
+function BackArrowIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M13 8H3.5" />
+      <path d="M7.5 3.8 3.3 8l4.2 4.2" />
     </svg>
   )
 }
@@ -340,6 +350,9 @@ export default function App() {
   const [lifeOfferOpen, setLifeOfferOpen] = useState(false)
   const [heldLoss, setHeldLoss] = useState<GameState | null>(null)
   const [hintShopOpen, setHintShopOpen] = useState(false)
+  const [hintNote, setHintNote] = useState<{ text: string; tone: 'info' | 'warn' } | null>(null)
+  const [hintBusy, setHintBusy] = useState(false)
+  const hintBusyRef = useRef(false)
   const [shopError, setShopError] = useState('')
   const [profileEditOpen, setProfileEditOpen] = useState(false)
   const [editAvatar, setEditAvatar] = useState<AvatarId>('crab')
@@ -734,6 +747,13 @@ export default function App() {
     }
   }
 
+  // Return to the puzzle already on the board (daily, starter level or past daily)
+  // without restarting or switching it.
+  const backToPuzzle = () => {
+    setProfileMenuOpen(false)
+    setTab('play')
+  }
+
   const startLevel = (id: number) => {
     if (id < 1 || id > STARTER_LEVEL_COUNT) return
     const nextPuzzle = getPuzzleById(id)
@@ -958,25 +978,63 @@ export default function App() {
     }
   }
 
+  const revealPaidHint = (current: GameState, banked: boolean): GameState => {
+    const next = applyHint(puzzle, current)
+    if (next.hintsUsed <= current.hintsUsed) return next
+    playHint(muted)
+    if (banked) setHintsBalance((value) => Math.max(0, value - 1))
+    return { ...next, bankedHintsUsed: (current.bankedHintsUsed ?? 0) + 1 }
+  }
+
   const onHint = () => {
     onFirstPointer()
-    if (game.status !== 'playing' || lifeOfferOpen || submitLockRef.current) return
+    if (game.status !== 'playing' || lifeOfferOpen || submitLockRef.current || hintBusyRef.current) return
+    if (!canRevealHint(puzzle, game)) return
     const freeLeft = game.freeHintsLeft ?? 1
-    if (freeLeft <= 0 && hintsBalance <= 0) {
-      setHintShopOpen(true)
-      setShopError('')
+    if (freeLeft > 0) {
+      setGame((current) => {
+        if ((current.freeHintsLeft ?? 1) <= 0) return current
+        const next = applyHint(puzzle, current)
+        if (next.hintsUsed <= current.hintsUsed) return next
+        playHint(muted)
+        return { ...next, freeHintsLeft: 0 }
+      })
+      setHintNote(null)
       return
     }
-    setGame((current) => {
-      const next = applyHint(puzzle, current)
-      if (next.hintsUsed <= current.hintsUsed) return next
-      playHint(muted)
-      if ((current.freeHintsLeft ?? 1) > 0) {
-        return { ...next, freeHintsLeft: 0 }
-      }
-      setHintsBalance((value) => Math.max(0, value - 1))
-      return { ...next, bankedHintsUsed: (current.bankedHintsUsed ?? 0) + 1 }
-    })
+    // Free hint already used on this puzzle: every extra hint costs 15 coins.
+    if (!profile) {
+      setHintNote({ text: 'Free hint used — sign in to get 30 free coins for extra hints.', tone: 'warn' })
+      setAuthMode('register')
+      setAuthOpen(true)
+      return
+    }
+    if (profile.coins < EXTRA_HINT_COST) {
+      setHintNote({
+        text: `Free hint used — you need ${EXTRA_HINT_COST} coins for another hint (you have ${profile.coins}). Win Today's Daily to earn coins.`,
+        tone: 'warn',
+      })
+      return
+    }
+    // Signed in with enough coins: spend 15 and reveal the extra hint straight away.
+    hintBusyRef.current = true
+    setHintBusy(true)
+    void spendCoins({ item: 'extra_hint' })
+      .then((result) => {
+        setProfile(result.profile)
+        // Server returns the balance after deducting 15 coins; show it immediately.
+        // banked=true marks this extra hint as used so completion accounting stays balanced.
+        setHintsBalance(result.hintsBalance)
+        setGame((current) => revealPaidHint(current, true))
+        setHintNote({ text: `Extra hint unlocked · ${EXTRA_HINT_COST} coins spent`, tone: 'info' })
+      })
+      .catch((error: unknown) => {
+        setHintNote({ text: error instanceof Error ? error.message : 'Could not buy a hint', tone: 'warn' })
+      })
+      .finally(() => {
+        hintBusyRef.current = false
+        setHintBusy(false)
+      })
   }
 
   const buyExtraHint = async () => {
@@ -1602,6 +1660,13 @@ export default function App() {
               )}
 
               {game.hintTitle && game.status === 'playing' && <div className="hint-strip">Hint: {game.hintTitle}</div>}
+              {game.status === 'playing' && (game.freeHintsLeft ?? 1) <= 0 && (hintNote || (game.hintsUsed > 0 && canRevealHint(puzzle, game))) && (
+                <div className={`hint-used-note${hintNote?.tone === 'warn' ? ' is-warn' : ''}`} role="status">
+                  {hintNote
+                    ? hintNote.text
+                    : `Free hint used · Next hint costs ${EXTRA_HINT_COST} coins`}
+                </div>
+              )}
 
               {game.remaining.length > 0 && (
                 <div className={`grid${game.shake ? ' shake' : ''}`} data-rows={Math.ceil(game.remaining.length / 4)}>
@@ -1675,21 +1740,44 @@ export default function App() {
                   <DeselectIcon />
                   <span>Deselect</span>
                 </button>
-                <button
-                  className={`action-btn action-hint${(game.freeHintsLeft ?? 1) > 0 ? ' is-free' : ''}`}
-                  type="button"
-                  onClick={onHint}
-                  disabled={lifeOfferOpen || celebrating || solveHop.length > 0 || gliding.length > 0}
-                >
-                  <HintIcon />
-                  {(game.freeHintsLeft ?? 1) > 0 ? (
-                    <span>Hint · 1 free</span>
-                  ) : hintsBalance > 0 ? (
-                    <span>Hint · {hintsBalance}</span>
-                  ) : (
-                    <span className="hint-coin-label">Hint · 15<CoinIcon size={12} /></span>
-                  )}
-                </button>
+                {(() => {
+                  const freeLeft = game.freeHintsLeft ?? 1
+                  const moreHints = canRevealHint(puzzle, game)
+                  const hintMode = !moreHints ? 'none' : freeLeft > 0 ? 'free' : 'coin'
+                  const label =
+                    hintMode === 'none'
+                      ? 'No hints left'
+                      : hintMode === 'free'
+                        ? 'Free hint available on this puzzle'
+                        : `Extra hint costs ${EXTRA_HINT_COST} coins`
+                  return (
+                    <button
+                      className={`action-btn action-hint${hintMode === 'free' ? ' is-free' : ''}${hintMode === 'coin' ? ' is-coin' : ''}`}
+                      type="button"
+                      onClick={onHint}
+                      aria-label={label}
+                      title={label}
+                      disabled={
+                        hintMode === 'none' ||
+                        hintBusy ||
+                        lifeOfferOpen ||
+                        celebrating ||
+                        solveHop.length > 0 ||
+                        gliding.length > 0
+                      }
+                    >
+                      <HintIcon />
+                      {hintMode === 'free' && <span>Hint · 1 free</span>}
+                      {hintMode === 'coin' && (
+                        <span className="hint-coin-label">
+                          Hint · {EXTRA_HINT_COST}
+                          <CoinIcon size={12} />
+                        </span>
+                      )}
+                      {hintMode === 'none' && <span>No hints left</span>}
+                    </button>
+                  )
+                })()}
                 <button
                   className="action-btn submit"
                   type="button"
@@ -1717,6 +1805,12 @@ export default function App() {
           <section className="panel levels-panel" ref={levelsPanelRef}>
             <div className="panel-head">
               <h2>All Puzzles</h2>
+              <button className="back-to-puzzle-btn" type="button" onClick={backToPuzzle}>
+                <BackArrowIcon />
+                <span>Back to Puzzle</span>
+              </button>
+            </div>
+            <div className="levels-subhead">
               <span className="solved-count">{starterSolved} / {STARTER_LEVEL_COUNT} Starter</span>
             </div>
 
@@ -1953,7 +2047,13 @@ export default function App() {
         {tab === 'profile' && (
           <section className="panel profile-panel">
             <div className="profile-head">
-              <h2>Profile</h2>
+              <div className="profile-head-row">
+                <h2>Profile</h2>
+                <button className="back-to-puzzle-btn" type="button" onClick={backToPuzzle}>
+                  <BackArrowIcon />
+                  <span>Back to Puzzle</span>
+                </button>
+              </div>
               {profile && (
                 <button className="profile-edit-btn" type="button" onClick={openProfileEdit}>
                   <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -1974,7 +2074,7 @@ export default function App() {
                   {profile ? (
                     <div className="profile-identity-meta">
                       <span className="coins-pill">
-                        <span className="coin-dot" />
+                        <CoinIcon size={14} />
                         {profile.coins} Coins
                       </span>
                       <div className="profile-social-counts">
@@ -2073,16 +2173,26 @@ export default function App() {
             ['ranks', 'Leaderboard'],
             ['invite', 'Invite'],
             ['games', 'Games'],
-          ] as const).map(([id, label]) => (
-            <button
-              key={id}
-              className={tab === id ? 'active' : ''}
-              type="button"
-              onClick={() => (id === 'play' ? startDaily() : setTab(id))}
-            >
-              {label}
-            </button>
-          ))}
+          ] as const).map(([id, label]) => {
+            const playAway = id === 'play' && tab !== 'play'
+            return (
+              <button
+                key={id}
+                className={`${tab === id ? 'active' : ''}${playAway ? ' play-return' : ''}${playAway && game.status === 'playing' ? ' has-progress' : ''}`.trim()}
+                type="button"
+                aria-label={playAway ? 'Play — back to your puzzle' : undefined}
+                onClick={() => (id === 'play' ? (tab === 'play' ? startDaily() : backToPuzzle()) : setTab(id))}
+              >
+                {playAway && (
+                  <svg className="play-return-ico" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+                    <path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+                <span>{label}</span>
+                {playAway && game.status === 'playing' && <span className="play-return-dot" aria-hidden="true" />}
+              </button>
+            )
+          })}
         </nav>
 
         {tab !== 'play' && (
@@ -2116,7 +2226,7 @@ export default function App() {
               </button>
             </div>
             <div className="coins-balance">
-              <span className="coin-dot coins-balance-dot" aria-hidden="true" />
+              <CoinIcon size={18} />
               <b id="coins-modal-title">{profile.coins}</b>
               <span>coins</span>
             </div>
