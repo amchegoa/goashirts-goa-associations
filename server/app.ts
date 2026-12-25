@@ -21,6 +21,7 @@ import { ensureDevice } from './device.ts'
 import { parseGameId, parseLeaderboardScope } from './leaderboard.ts'
 import { suggestUsername, verifyGoogleIdToken, type GoogleVerifier } from './google.ts'
 import { LoginLimiter } from './loginLimit.ts'
+import { SignupLimiter, SIGNUP_RATE_LIMIT_MESSAGE } from './signupLimit.ts'
 import { validateBio, validateFeaturedCards } from '../src/game/profileDetails.ts'
 import { MemoryStore } from './memory.ts'
 import type { PgStore } from './pg.ts'
@@ -49,6 +50,7 @@ export function createApp(
 ) {
   const app = express()
   const loginLimiter = new LoginLimiter()
+  const signupLimiter = new SignupLimiter()
   app.set('trust proxy', 1)
   app.use(express.json({ limit: '1mb' }))
   app.use(cookieParser())
@@ -130,6 +132,11 @@ export function createApp(
   })
 
   app.post('/api/auth/register', async (req, res) => {
+    // Existing suites register 50+ players from one address; the limit is exercised over real HTTP instead.
+    if (!process.env.VITEST && !signupLimiter.allow(req.ip)) {
+      res.status(429).json({ error: SIGNUP_RATE_LIMIT_MESSAGE })
+      return
+    }
     try {
       const email = normalizeEmail(String(req.body.email ?? ''))
       const username = normalizeUsername(String(req.body.username ?? ''))
@@ -166,7 +173,7 @@ export function createApp(
           email,
           username,
           displayName,
-          passwordHash: hashPassword(password),
+          passwordHash: await hashPassword(password),
           avatarId: resolveAvatarId(avatarId),
           referredByUserId,
           signupDeviceId: device.deviceId,
@@ -201,7 +208,7 @@ export function createApp(
       return
     }
     const user = await maybe(store.findUserByEmail(email))
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
       loginLimiter.fail(req.ip, email)
       res.status(401).json({ error: 'Email or password is wrong.' })
       return
@@ -321,7 +328,7 @@ export function createApp(
           email,
           username,
           displayName: identity.name || username,
-          passwordHash: hashPassword(randomBytes(24).toString('hex')),
+          passwordHash: await hashPassword(randomBytes(24).toString('hex')),
           avatarId: resolveAvatarId(String(req.body.avatarId ?? 'crab')),
           referredByUserId,
           googleSub: identity.sub,

@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 
 const SESSION_FALLBACK = 'goashirts-dev-session-secret'
 
@@ -6,15 +6,29 @@ export function sessionSecret(): string {
   return process.env.SESSION_SECRET || SESSION_FALLBACK
 }
 
-export function hashPassword(password: string, salt = randomBytes(16).toString('hex')): string {
-  const hash = scryptSync(password, salt, 32).toString('hex')
+// Same scrypt parameters as Node's defaults (N=16384, r=8, p=1), so existing
+// `salt:hash` values keep verifying. The async form runs on the libuv threadpool
+// instead of blocking the event loop for every sign-up / sign-in.
+const SCRYPT_KEYLEN = 32
+
+function scryptAsync(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(password, salt, SCRYPT_KEYLEN, (error, derivedKey) => {
+      if (error) reject(error)
+      else resolve(derivedKey)
+    })
+  })
+}
+
+export async function hashPassword(password: string, salt = randomBytes(16).toString('hex')): Promise<string> {
+  const hash = (await scryptAsync(password, salt)).toString('hex')
   return `${salt}:${hash}`
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [salt, hash] = stored.split(':')
   if (!salt || !hash) return false
-  const next = scryptSync(password, salt, 32)
+  const next = await scryptAsync(password, salt)
   const prev = Buffer.from(hash, 'hex')
   return prev.length === next.length && timingSafeEqual(prev, next)
 }

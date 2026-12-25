@@ -16,12 +16,15 @@ import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed,
 import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
 import {
   buildLeaderboardPayload,
+  compareEntries,
   GAMES,
   istMonthStart,
   istWeekStart,
   type GameId,
+  type LeaderboardEntry,
   type LeaderboardScope,
 } from './leaderboard.ts'
+import { LeaderboardCache, isCacheableScope, leaderboardCacheKey, payloadFromSnapshot } from './leaderboardCache.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
 import type { ProfileDetails } from '../src/game/profileDetails.ts'
 import type {
@@ -211,6 +214,14 @@ export async function migrate(pool: pg.Pool): Promise<void> {
   `)
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (LOWER(username));`)
   await pool.query(`
+    CREATE INDEX IF NOT EXISTS puzzle_completions_user_idx ON puzzle_completions (user_id);
+    CREATE INDEX IF NOT EXISTS puzzle_completions_daily_board_idx ON puzzle_completions (ist_date, user_id) WHERE mode = 'daily' AND ranked = TRUE;
+    CREATE INDEX IF NOT EXISTS puzzle_completions_period_idx ON puzzle_completions (ist_date) WHERE ranked = TRUE;
+    CREATE INDEX IF NOT EXISTS user_cards_owner_rarity_idx ON user_cards (owner_user_id, rarity);
+    CREATE INDEX IF NOT EXISTS users_total_score_idx ON users (total_score DESC);
+  `)
+
+  await pool.query(`
     UPDATE users SET avatar_id = CASE LOWER(avatar_id)
       WHEN 'palm' THEN 'patrao'
       WHEN 'waves' THEN 'shades'
@@ -306,6 +317,7 @@ function mapAttempt(row: Record<string, unknown> | undefined): DeviceDailyAttemp
 
 export class PgStore {
   pool: pg.Pool
+  private readonly leaderboardCache = new LeaderboardCache()
 
   constructor(pool: pg.Pool) {
     this.pool = pool
@@ -934,72 +946,69 @@ export class PgStore {
     )
   }
 
-  async leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
-    currentUserId = optionalUuid(currentUserId)
-    if (scope === 'following') {
-      if (!currentUserId) {
-        return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
-      }
-      const countRes = await this.pool.query(
-        'SELECT COUNT(*)::int AS count FROM user_follows WHERE follower_user_id = $1',
-        [currentUserId],
-      )
-      if (Number(countRes.rows[0]?.count ?? 0) === 0) {
-        return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
-      }
-    }
-
+  /**
+   * Set-based leaderboard read: each aggregate is computed once with GROUP BY and joined,
+   * instead of 7 correlated subqueries per user. Returns entries sorted exactly like the UI board.
+   */
+  private async loadSortedEntries(
+    scope: LeaderboardScope,
+    istDate: string,
+    viewerId: string | undefined,
+  ): Promise<LeaderboardEntry[]> {
     const weekStart = istWeekStart(istDate)
     const monthStart = istMonthStart(istDate)
     const isAllTimeLike = scope === 'alltime' || scope === 'all' || scope === 'following'
     const result = await this.pool.query(
-      `SELECT u.id, u.username, u.display_name, u.streak_current, u.total_score, u.avatar_id,
-        COALESCE((
-          SELECT SUM(c.score) FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.ranked = TRUE AND (
-            ($2 = 'daily' AND c.mode = 'daily' AND c.ist_date = $1)
-            OR ($2 = 'weekly' AND c.ist_date >= $3 AND c.ist_date <= $1)
-            OR ($2 = 'monthly' AND c.ist_date >= $4 AND c.ist_date <= $1)
-          )
-        ), 0) AS period_score,
-        COALESCE((
-          SELECT COUNT(DISTINCT c.puzzle_id)::int FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.stars > 0
-        ), 0) AS solved_count,
-        (
-          SELECT c.stars FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
-          LIMIT 1
-        ) AS daily_stars,
-        (
-          SELECT c.mistakes FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
-          LIMIT 1
-        ) AS daily_mistakes,
-        (
-          SELECT c.completed_at FROM puzzle_completions c
-          WHERE c.user_id = u.id AND c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
-          LIMIT 1
-        ) AS daily_completed_at,
-        COALESCE((
-          SELECT COUNT(*) FROM user_cards uc
-          WHERE uc.owner_user_id = u.id AND uc.rarity = 'holo'
-        ), 0) AS holo_count,
-        COALESCE((
-          SELECT COUNT(*) FROM user_cards uc
-          WHERE uc.owner_user_id = u.id AND uc.rarity = 'gold'
-        ), 0) AS gold_count,
-        EXISTS(
-          SELECT 1 FROM user_follows f
-          WHERE f.follower_user_id = $5 AND f.followed_user_id = u.id
-        ) AS is_following
+      `WITH period AS (
+         SELECT c.user_id, SUM(c.score) AS period_score
+         FROM puzzle_completions c
+         WHERE c.ranked = TRUE AND (
+           ($2 = 'daily' AND c.mode = 'daily' AND c.ist_date = $1)
+           OR ($2 = 'weekly' AND c.ist_date >= $3 AND c.ist_date <= $1)
+           OR ($2 = 'monthly' AND c.ist_date >= $4 AND c.ist_date <= $1)
+         )
+         GROUP BY c.user_id
+       ),
+       solved AS (
+         SELECT c.user_id, COUNT(DISTINCT c.puzzle_id)::int AS solved_count
+         FROM puzzle_completions c
+         WHERE c.stars > 0
+         GROUP BY c.user_id
+       ),
+       today_daily AS (
+         SELECT DISTINCT ON (c.user_id) c.user_id, c.stars, c.mistakes, c.completed_at
+         FROM puzzle_completions c
+         WHERE c.mode = 'daily' AND c.ist_date = $1 AND c.ranked = TRUE
+         ORDER BY c.user_id, c.completed_at ASC
+       ),
+       cards AS (
+         SELECT uc.owner_user_id,
+           COUNT(*) FILTER (WHERE uc.rarity = 'holo')::int AS holo_count,
+           COUNT(*) FILTER (WHERE uc.rarity = 'gold')::int AS gold_count
+         FROM user_cards uc
+         GROUP BY uc.owner_user_id
+       )
+       SELECT u.id, u.username, u.display_name, u.streak_current, u.total_score, u.avatar_id,
+         COALESCE(period.period_score, 0) AS period_score,
+         COALESCE(solved.solved_count, 0) AS solved_count,
+         today_daily.stars AS daily_stars,
+         today_daily.mistakes AS daily_mistakes,
+         today_daily.completed_at AS daily_completed_at,
+         COALESCE(cards.holo_count, 0) AS holo_count,
+         COALESCE(cards.gold_count, 0) AS gold_count,
+         (f.followed_user_id IS NOT NULL) AS is_following
        FROM users u
+       LEFT JOIN period ON period.user_id = u.id
+       LEFT JOIN solved ON solved.user_id = u.id
+       LEFT JOIN today_daily ON today_daily.user_id = u.id
+       LEFT JOIN cards ON cards.owner_user_id = u.id
+       LEFT JOIN user_follows f ON f.follower_user_id = $5 AND f.followed_user_id = u.id
        WHERE ($2 <> 'following' OR u.id = $5 OR EXISTS(
-         SELECT 1 FROM user_follows f WHERE f.follower_user_id = $5 AND f.followed_user_id = u.id
+         SELECT 1 FROM user_follows ff WHERE ff.follower_user_id = $5 AND ff.followed_user_id = u.id
        ))`,
-      [istDate, scope, weekStart, monthStart, currentUserId ?? null],
+      [istDate, scope, weekStart, monthStart, viewerId ?? null],
     )
-    const entries = result.rows.map((row) => ({
+    const entries: LeaderboardEntry[] = result.rows.map((row) => ({
       userId: String(row.id),
       username: String(row.username),
       displayName: String(row.display_name),
@@ -1012,9 +1021,45 @@ export class PgStore {
       holoCount: Number(row.holo_count),
       goldCount: Number(row.gold_count),
       avatarId: avatarOrPalm(row.avatar_id ? String(row.avatar_id) : 'crab'),
-      isFollowing: Boolean(currentUserId && row.is_following),
+      isFollowing: Boolean(viewerId && row.is_following),
     }))
-    return buildLeaderboardPayload(scope, istDate, entries, currentUserId, gameId)
+    return entries.sort((a, b) => compareEntries(scope, a, b))
+  }
+
+  private async followedIdsOf(viewerId: string | undefined): Promise<Set<string>> {
+    const ids = new Set<string>()
+    if (!viewerId) return ids
+    const res = await this.pool.query('SELECT followed_user_id FROM user_follows WHERE follower_user_id = $1', [viewerId])
+    for (const row of res.rows) ids.add(String(row.followed_user_id))
+    return ids
+  }
+
+  async leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
+    currentUserId = optionalUuid(currentUserId)
+    if (isCacheableScope(scope)) {
+      const key = leaderboardCacheKey(gameId, scope, istDate)
+      // Snapshot is viewer-independent; per-viewer follow flags are applied below.
+      const snapshot = await this.leaderboardCache.getAsync(key, () => this.loadSortedEntries(scope, istDate, undefined), {
+        scope,
+        todayIST: istDate,
+        gameId,
+      })
+      const followed = currentUserId ? await this.followedIdsOf(currentUserId) : new Set<string>()
+      return payloadFromSnapshot(snapshot, currentUserId, (userId) => followed.has(userId))
+    }
+
+    if (!currentUserId) {
+      return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
+    }
+    const countRes = await this.pool.query(
+      'SELECT COUNT(*)::int AS count FROM user_follows WHERE follower_user_id = $1',
+      [currentUserId],
+    )
+    if (Number(countRes.rows[0]?.count ?? 0) === 0) {
+      return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
+    }
+    const sorted = await this.loadSortedEntries(scope, istDate, currentUserId)
+    return buildLeaderboardPayload(scope, istDate, sorted, currentUserId, gameId)
   }
 
   async playerRanks(userId: string, istDate: string) {

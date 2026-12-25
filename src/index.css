@@ -5087,3 +5087,51 @@ button.coins-pill:focus-visible {
   .result-modal .modal-actions .primary-btn,
   .result-modal .modal-actions .secondary-btn { min-height: 42px; }
 }
+
+
+/* Launch-scale leaderboard: big ranks and the top-50 note */
+.lb-your-rank-num {
+  white-space: nowrap;
+  line-height: 1;
+}
+.lb-your-rank-label {
+  white-space: nowrap;
+}
+.lb-top-note {
+  margin: 12px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sign-up / sign-in loading state */
+.auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.primary-btn.auth-submit:disabled.is-busy {
+  opacity: 1;
+  cursor: progress;
+}
+.auth-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: auth-spin 0.7s linear infinite;
+  flex: 0 0 auto;
+}
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-spinner { animation-duration: 1.6s; }
+}
+.auth-form input:disabled {
+  opacity: 0.65;
+}

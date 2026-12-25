@@ -90,7 +90,7 @@ export function completionInScope(
   return completion.istDate >= start && completion.istDate <= todayIST
 }
 
-function compareEntries(scope: LeaderboardScope, a: LeaderboardEntry, b: LeaderboardEntry): number {
+export function compareEntries(scope: LeaderboardScope, a: LeaderboardEntry, b: LeaderboardEntry): number {
   if (b.score !== a.score) return b.score - a.score
   if (scope === 'daily') {
     const aMistakes = a.mistakes ?? 99

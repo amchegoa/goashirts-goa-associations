@@ -333,6 +333,8 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
   const [authError, setAuthError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const authBusyRef = useRef(false)
   const [authForm, setAuthForm] = useState({ email: '', username: '', password: '', displayName: '' })
   const [authAvatar, setAuthAvatar] = useState<AvatarId>('crab')
   const [lifeOfferOpen, setLifeOfferOpen] = useState(false)
@@ -1308,6 +1310,9 @@ export default function App() {
   }, [googleClientId])
 
   const submitAuth = async () => {
+    if (authBusyRef.current) return
+    authBusyRef.current = true
+    setAuthBusy(true)
     setAuthError('')
     try {
       if (authMode === 'register') {
@@ -1353,6 +1358,9 @@ export default function App() {
       launchPendingLevel()
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'Could not sign in')
+    } finally {
+      authBusyRef.current = false
+      setAuthBusy(false)
     }
   }
 
@@ -2425,6 +2433,7 @@ export default function App() {
                         type="button"
                         className={`avatar-choice${authAvatar === avatar.id ? ' active' : ''}`}
                         aria-label={avatar.label}
+                        disabled={authBusy}
                         onClick={() => setAuthAvatar(avatar.id)}
                       >
                         <GoaAvatar avatarId={avatar.id} size={44} title={avatar.label} />
@@ -2486,6 +2495,7 @@ export default function App() {
                     spellCheck={false}
                     placeholder="Email"
                     aria-label="Email"
+                    disabled={authBusy}
                     value={authForm.email}
                     onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })}
                   />
@@ -2503,6 +2513,7 @@ export default function App() {
                           spellCheck={false}
                           placeholder="username"
                           aria-label="Username"
+                          disabled={authBusy}
                           maxLength={15}
                           value={authForm.username}
                           onChange={(event) => setAuthForm({ ...authForm, username: stripUsernamePrefix(event.target.value) })}
@@ -2518,6 +2529,7 @@ export default function App() {
                     autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
                     placeholder="Password"
                     aria-label="Password"
+                    disabled={authBusy}
                     value={authForm.password}
                     onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })}
                   />
@@ -2543,10 +2555,29 @@ export default function App() {
                   )}
                   {authError && <p className="auth-error">{authError}</p>}
                   <div className="modal-actions">
-                    <button className="primary-btn" type="submit">
-                      {authMode === 'register' ? 'Sign up' : 'Sign in'}
+                    <button
+                      className={`primary-btn auth-submit${authBusy ? ' is-busy' : ''}`}
+                      type="submit"
+                      disabled={authBusy}
+                      aria-busy={authBusy}
+                    >
+                      {authBusy ? (
+                        <>
+                          <span className="auth-spinner" aria-hidden="true" />
+                          {authMode === 'register' ? 'Creating account…' : 'Signing in…'}
+                        </>
+                      ) : authMode === 'register' ? (
+                        'Sign up'
+                      ) : (
+                        'Sign in'
+                      )}
                     </button>
-                    <button className="ghost-btn" type="button" onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}>
+                    <button
+                      className="ghost-btn"
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}
+                    >
                       {authMode === 'register' ? 'Have an account? Sign in' : 'Need an account? Sign up'}
                     </button>
                   </div>

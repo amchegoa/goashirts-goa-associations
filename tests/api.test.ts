@@ -58,9 +58,11 @@ describe('auth, completions, cards, and leaderboard', () => {
     })
     expect(login.status).toBe(200)
 
+    // Starter #2 always has a collectible card (GS-P02). Today's daily rotates past the
+    // 36 card puzzles (e.g. daily #38), so it cannot be relied on to mint a card.
     const complete = await agent.post('/api/puzzles/complete').send({
-      puzzleId: getDailyPuzzle().id,
-      mode: 'daily',
+      puzzleId: 2,
+      mode: 'archive',
       istDate: getISTDateString(),
       mistakes: 1,
       hintsUsed: 0,

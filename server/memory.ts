@@ -13,7 +13,8 @@ import {
 import { STARTING_HINTS } from '../src/game/types.ts'
 import { cardRarityForWin, completionScore, earnedGoldCodes, nextStreakDetailed, puzzleCardFor, starsFor } from './logic.ts'
 import { dailyRankDecision, sameSignupSignal, type DeviceDailyAttempt } from './device.ts'
-import { buildLeaderboardPayload, completionInScope, GAMES, type GameId, type LeaderboardScope } from './leaderboard.ts'
+import { buildLeaderboardPayload, compareEntries, completionInScope, GAMES, type GameId, type LeaderboardEntry, type LeaderboardScope } from './leaderboard.ts'
+import { LeaderboardCache, isCacheableScope, leaderboardCacheKey, payloadFromSnapshot } from './leaderboardCache.ts'
 import { avatarOrPalm, publicProfile } from './profile.ts'
 import type { ProfileDetails } from '../src/game/profileDetails.ts'
 import type {
@@ -63,6 +64,40 @@ export class MemoryStore {
   follows = new Map<string, FollowRecord>()
   reports: ReportRecord[] = []
   serial = 1
+  private readonly leaderboardCache = new LeaderboardCache()
+  // Per-user indexes so a completion does not scan every completion/card in the store.
+  private completionsByUser: Map<string, CompletionRecord[]> | null = null
+  private indexedCompletions = -1
+  private cardsByOwner: Map<string, UserCardRecord[]> | null = null
+  private indexedCards = -1
+
+  private userCompletions(userId: string): CompletionRecord[] {
+    if (!this.completionsByUser || this.indexedCompletions !== this.completions.length) {
+      const map = new Map<string, CompletionRecord[]>()
+      for (const row of this.completions) {
+        const list = map.get(row.userId)
+        if (list) list.push(row)
+        else map.set(row.userId, [row])
+      }
+      this.completionsByUser = map
+      this.indexedCompletions = this.completions.length
+    }
+    return this.completionsByUser.get(userId) ?? []
+  }
+
+  private ownerCards(userId: string): UserCardRecord[] {
+    if (!this.cardsByOwner || this.indexedCards !== this.cards.length) {
+      const map = new Map<string, UserCardRecord[]>()
+      for (const card of this.cards) {
+        const list = map.get(card.ownerUserId)
+        if (list) list.push(card)
+        else map.set(card.ownerUserId, [card])
+      }
+      this.cardsByOwner = map
+      this.indexedCards = this.cards.length
+    }
+    return this.cardsByOwner.get(userId) ?? []
+  }
 
   catalog() {
     return CARD_CATALOG
@@ -228,7 +263,7 @@ export class MemoryStore {
 
   private mint(user: UserRecord, cardCode: string, rarity: UserCardRecord['rarity'], sourcePuzzleId: number | null) {
     if (!findCardByCode(cardCode)) return null
-    const existing = this.cards.find((card) => card.ownerUserId === user.id && card.cardCode === cardCode)
+    const existing = this.ownerCards(user.id).find((card) => card.cardCode === cardCode)
     if (existing) return null
     const card: UserCardRecord = {
       id: randomUUID(),
@@ -243,6 +278,12 @@ export class MemoryStore {
     }
     this.serial += 1
     this.cards.push(card)
+    if (this.cardsByOwner && this.indexedCards === this.cards.length - 1) {
+      const list = this.cardsByOwner.get(card.ownerUserId)
+      if (list) list.push(card)
+      else this.cardsByOwner.set(card.ownerUserId, [card])
+      this.indexedCards = this.cards.length
+    }
     this.transfers.push({
       id: randomUUID(),
       userCardId: card.id,
@@ -259,9 +300,8 @@ export class MemoryStore {
     const user = this.users.get(userId)
     if (!user) throw new Error('User not found')
 
-    const already = this.completions.find(
+    const already = this.userCompletions(userId).find(
       (row) =>
-        row.userId === userId &&
         row.puzzleId === input.puzzleId &&
         row.mode === input.mode &&
         (input.mode === 'archive' || row.istDate === input.istDate),
@@ -279,7 +319,7 @@ export class MemoryStore {
       }
     }
 
-    const priorCompletions = this.completions.filter((row) => row.userId === userId).length
+    const priorCompletions = this.userCompletions(userId).length
     const streakInfo = nextStreakDetailed({
       lastDailyDate: user.lastDailyDate,
       streakCurrent: user.streakCurrent,
@@ -311,7 +351,7 @@ export class MemoryStore {
       }
     }
 
-    this.completions.push({
+    const completionRow: CompletionRecord = {
       id: randomUUID(),
       userId,
       puzzleId: input.puzzleId,
@@ -322,7 +362,14 @@ export class MemoryStore {
       stars: starsFor(input.won, input.mistakes),
       completedAt: new Date().toISOString(),
       ranked,
-    })
+    }
+    this.completions.push(completionRow)
+    if (this.completionsByUser && this.indexedCompletions === this.completions.length - 1) {
+      const list = this.completionsByUser.get(userId)
+      if (list) list.push(completionRow)
+      else this.completionsByUser.set(userId, [completionRow])
+      this.indexedCompletions = this.completions.length
+    }
 
     if (ranked) user.totalScore += score
     const spentHints = input.bankedHintsUsed ?? input.hintsUsed
@@ -377,7 +424,7 @@ export class MemoryStore {
     }
 
     const completedIds = [
-      ...new Set(this.completions.filter((row) => row.userId === userId && row.stars > 0).map((row) => row.puzzleId)),
+      ...new Set(this.userCompletions(userId).filter((row) => row.stars > 0).map((row) => row.puzzleId)),
     ]
     for (const code of earnedGoldCodes(completedIds, user.streakBest)) {
       const gold = this.mint(user, code, 'gold', null)
@@ -425,7 +472,7 @@ export class MemoryStore {
 
   private solvedCountFor(userId: string): number {
     return new Set(
-      this.completions.filter((row) => row.userId === userId && row.stars > 0).map((row) => row.puzzleId),
+      this.userCompletions(userId).filter((row) => row.stars > 0).map((row) => row.puzzleId),
     ).size
   }
 
@@ -591,56 +638,80 @@ export class MemoryStore {
     })
   }
 
+  /** One linear pass over completions/cards, then a sort: O(C + K + U log U) instead of O(U x (C + K)). */
+  private buildSortedEntries(scope: LeaderboardScope, istDate: string, users: UserRecord[]): LeaderboardEntry[] {
+    const holo = new Map<string, number>()
+    const gold = new Map<string, number>()
+    for (const card of this.cards) {
+      if (card.rarity === 'holo') holo.set(card.ownerUserId, (holo.get(card.ownerUserId) ?? 0) + 1)
+      else if (card.rarity === 'gold') gold.set(card.ownerUserId, (gold.get(card.ownerUserId) ?? 0) + 1)
+    }
+    const solved = new Map<string, Set<number>>()
+    const dailyRows = new Map<string, CompletionRecord>()
+    const periodScores = new Map<string, number>()
+    const allTimeLike = scope === 'alltime' || scope === 'all' || scope === 'following'
+    for (const row of this.completions) {
+      if (row.stars > 0) {
+        let set = solved.get(row.userId)
+        if (!set) {
+          set = new Set<number>()
+          solved.set(row.userId, set)
+        }
+        set.add(row.puzzleId)
+      }
+      if (scope === 'daily' && row.mode === 'daily' && row.istDate === istDate && row.ranked && !dailyRows.has(row.userId)) {
+        dailyRows.set(row.userId, row)
+      }
+      if (!allTimeLike && completionInScope(scope, row, istDate)) {
+        periodScores.set(row.userId, (periodScores.get(row.userId) ?? 0) + row.score)
+      }
+    }
+    const entries = users.map((user) => {
+      const dailyRow = scope === 'daily' ? (dailyRows.get(user.id) ?? null) : null
+      return {
+        userId: user.id,
+        username: user.username,
+        displayName: user.displayName,
+        score: allTimeLike ? user.totalScore : (periodScores.get(user.id) ?? 0),
+        streak: user.streakCurrent,
+        solvedCount: solved.get(user.id)?.size ?? 0,
+        stars: dailyRow ? dailyRow.stars : null,
+        mistakes: dailyRow ? dailyRow.mistakes : null,
+        completedAt: dailyRow ? dailyRow.completedAt : null,
+        holoCount: holo.get(user.id) ?? 0,
+        goldCount: gold.get(user.id) ?? 0,
+        avatarId: user.avatarId,
+        isFollowing: false,
+      }
+    })
+    return entries.sort((a, b) => compareEntries(scope, a, b))
+  }
+
   leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
+    if (isCacheableScope(scope)) {
+      const key = leaderboardCacheKey(gameId, scope, istDate)
+      const snapshot = this.leaderboardCache.getSync(
+        key,
+        () => this.buildSortedEntries(scope, istDate, [...this.users.values()]),
+        { scope, todayIST: istDate, gameId },
+      )
+      return payloadFromSnapshot(snapshot, currentUserId, (userId) => this.isFollowingId(currentUserId, userId))
+    }
+
     const followedIds = new Set<string>()
     if (currentUserId) {
       for (const row of this.follows.values()) {
         if (row.followerUserId === currentUserId) followedIds.add(row.followedUserId)
       }
     }
-
-    if (scope === 'following') {
-      if (!currentUserId || followedIds.size === 0) {
-        return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
-      }
+    if (!currentUserId || followedIds.size === 0) {
+      return buildLeaderboardPayload(scope, istDate, [], currentUserId, gameId)
     }
-
-    const users =
-      scope === 'following' && currentUserId
-        ? [...this.users.values()].filter((user) => user.id === currentUserId || followedIds.has(user.id))
-        : [...this.users.values()]
-
-    const entries = users.map((user) => {
-      const owned = this.cards.filter((card) => card.ownerUserId === user.id)
-      const solvedCount = this.solvedCountFor(user.id)
-      const dailyRow =
-        scope === 'daily'
-          ? this.completions.find(
-              (row) => row.userId === user.id && row.mode === 'daily' && row.istDate === istDate && row.ranked,
-            ) ?? null
-          : null
-      const periodScore =
-        scope === 'alltime' || scope === 'all' || scope === 'following'
-          ? user.totalScore
-          : this.completions
-              .filter((row) => row.userId === user.id && completionInScope(scope, row, istDate))
-              .reduce((sum, row) => sum + row.score, 0)
-      return {
-        userId: user.id,
-        username: user.username,
-        displayName: user.displayName,
-        score: periodScore,
-        streak: user.streakCurrent,
-        solvedCount,
-        stars: dailyRow ? dailyRow.stars : null,
-        mistakes: dailyRow ? dailyRow.mistakes : null,
-        completedAt: dailyRow ? dailyRow.completedAt : null,
-        holoCount: owned.filter((card) => card.rarity === 'holo').length,
-        goldCount: owned.filter((card) => card.rarity === 'gold').length,
-        avatarId: user.avatarId,
-        isFollowing: followedIds.has(user.id),
-      }
-    })
-    return buildLeaderboardPayload(scope, istDate, entries, currentUserId, gameId)
+    const users = [...this.users.values()].filter((user) => user.id === currentUserId || followedIds.has(user.id))
+    const sorted = this.buildSortedEntries(scope, istDate, users).map((entry) => ({
+      ...entry,
+      isFollowing: followedIds.has(entry.userId),
+    }))
+    return buildLeaderboardPayload(scope, istDate, sorted, currentUserId, gameId)
   }
 }

@@ -125,7 +125,9 @@ export function LeaderboardPanel({
         <div className="lb-period-chip">
           <span>{data?.periodLabel || (scope === 'daily' ? 'Today' : scope === 'all' ? 'All Time' : 'Following')}</span>
           {!isSearching && displayRows.length > 0 && (
-            <span className="lb-count-dot">· {displayRows.length}</span>
+            <span className="lb-count-dot">
+              · {(scope === 'following' ? displayRows.length : (data?.totalPlayers ?? displayRows.length)).toLocaleString('en-US')}
+            </span>
           )}
         </div>
       </div>
@@ -240,7 +242,7 @@ export function LeaderboardPanel({
             currentUser && rankedToday ? (
               <div className="lb-your-rank">
                 <div className="lb-your-rank-left">
-                  <span className="lb-your-rank-num">#{currentUser.rank}</span>
+                  <span className="lb-your-rank-num">#{currentUser.rank.toLocaleString('en-US')}</span>
                   <div className="lb-your-rank-text">
                     <span className="lb-your-rank-label">Your rank</span>
                     <strong>{formatPoints(currentUser.score)}</strong>
@@ -249,7 +251,7 @@ export function LeaderboardPanel({
                 <span className="lb-your-rank-gap">
                   {currentUser.rank === 1
                     ? 'Leading the board!'
-                    : `${(currentUser.pointsToNextRank ?? 1).toLocaleString('en-IN')} ${(currentUser.pointsToNextRank ?? 1) === 1 ? 'pt' : 'pts'} to #${currentUser.rank - 1}`}
+                    : `${(currentUser.pointsToNextRank ?? 1).toLocaleString('en-US')} ${(currentUser.pointsToNextRank ?? 1) === 1 ? 'pt' : 'pts'} to #${(currentUser.rank - 1).toLocaleString('en-US')}`}
                 </span>
               </div>
             ) : scope === 'daily' ? (
@@ -370,6 +372,11 @@ export function LeaderboardPanel({
                     )
                   })}
                 </div>
+              )}
+              {scope !== 'following' && (data?.totalPlayers ?? 0) > displayRows.length && (
+                <p className="lb-top-note">
+                  Showing top {displayRows.length.toLocaleString('en-US')} of {(data?.totalPlayers ?? 0).toLocaleString('en-US')} players
+                </p>
               )}
             </>
           )}

@@ -33,13 +33,13 @@ describe('collectible cards and scoring', () => {
 })
 
 describe('memory store minting and ledger', () => {
-  it('mints a serialized card, records a mint transfer, and unlocks gold cards', () => {
+  it('mints a serialized card, records a mint transfer, and unlocks gold cards', async () => {
     const store = new MemoryStore()
     const user = store.createUser({
       email: 'ana@example.com',
       username: 'ana_goa',
       displayName: 'Ana',
-      passwordHash: hashPassword('secret1'),
+      passwordHash: await hashPassword('secret1'),
     })
 
     const first = store.complete(user.id, {
