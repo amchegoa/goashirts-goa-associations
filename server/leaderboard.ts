@@ -166,6 +166,8 @@ export function buildLeaderboardPayload(
     scope,
     periodLabel: leaderboardPeriodLabel(scope, todayIST),
     totalPlayers: sorted.length,
+    // Today: only players who actually scored on today's daily (0-point players are not on the board).
+    scoredPlayers: scope === 'daily' ? sorted.filter((entry) => entry.score > 0 || entry.stars !== null).length : sorted.length,
     rows,
     currentUser,
     currentUserRank,

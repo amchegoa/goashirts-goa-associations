@@ -42,6 +42,9 @@ export function defaultPersist(): PersistState {
     guestCards: [],
     guestSerial: 1,
     guestLog: [],
+    dailyScore: null,
+    dailyScoreDate: null,
+    unsavedSolves: [],
   }
 }
 
@@ -71,6 +74,9 @@ export function loadPersist(): PersistState {
       levels: parsed.levels ?? {},
       guestCards: parsed.guestCards ?? [],
       guestLog: parsed.guestLog ?? [],
+      dailyScore: typeof parsed.dailyScore === 'number' ? parsed.dailyScore : null,
+      dailyScoreDate: typeof parsed.dailyScoreDate === 'string' ? parsed.dailyScoreDate : null,
+      unsavedSolves: Array.isArray(parsed.unsavedSolves) ? parsed.unsavedSolves : [],
     }
   } catch {
     return defaultPersist()

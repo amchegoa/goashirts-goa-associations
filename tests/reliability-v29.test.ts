@@ -96,7 +96,7 @@ describe('v29 reliability', () => {
 
   it('ships service worker v29 and does not fall back to HTML for API requests', () => {
     const sw = readFileSync('public/sw.js', 'utf8')
-    expect(sw).toContain('goashirts-games-v29')
+    expect(sw).toContain('goashirts-games-v30')
     expect(sw).toContain('skipWaiting')
     expect(sw).toContain('clients.claim')
     const apiBlock = sw.slice(sw.indexOf('if (isApi(url))'), sw.indexOf('if (isHtml(request, url))'))

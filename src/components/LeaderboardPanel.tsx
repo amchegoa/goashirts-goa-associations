@@ -118,6 +118,11 @@ export function LeaderboardPanel({
   const listRows = displayRows.slice(3)
   const currentUser = data?.currentUser ?? null
   const rankedToday = scope !== 'daily' || (currentUser !== null && currentUser.score > 0)
+  // Today counts only players who actually scored on today's daily, not every registered player.
+  const footerTotal =
+    scope === 'daily'
+      ? (data?.scoredPlayers ?? displayRows.length)
+      : (data?.totalPlayers ?? displayRows.length)
 
   return (
     <section className="panel ranks-panel lb-panel" aria-label="Goa Connect Leaderboard">
@@ -385,9 +390,9 @@ export function LeaderboardPanel({
                   })}
                 </div>
               )}
-              {scope !== 'following' && (data?.totalPlayers ?? 0) > displayRows.length && (
+              {scope !== 'following' && footerTotal > displayRows.length && (
                 <p className="lb-top-note">
-                  Showing top {displayRows.length.toLocaleString('en-US')} of {(data?.totalPlayers ?? 0).toLocaleString('en-US')} players
+                  Showing top {displayRows.length.toLocaleString('en-US')} of {footerTotal.toLocaleString('en-US')} players
                 </p>
               )}
             </>

@@ -20,7 +20,7 @@ export function ResultShareCard({
   streak: number
   mistakes: number
 }) {
-  const label = mode === 'daily' ? `Goa Connect #${puzzleNumber}` : `Goa Connect Level #${puzzleNumber}`
+  const label = mode === 'daily' ? `Goa Connect #${puzzleNumber}` : `Starter #${puzzleNumber}`
   return (
     <article className="result-card" aria-label="Result share card preview">
       <header className="result-card-head">

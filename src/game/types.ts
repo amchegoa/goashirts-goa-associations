@@ -105,6 +105,11 @@ export interface PersistState {
   guestCards: GuestCard[]
   guestSerial: number
   guestLog: GuestCompletion[]
+  /** Points earned on today's finished daily, so a reload reopens the result with the real score. */
+  dailyScore?: number | null
+  dailyScoreDate?: string | null
+  /** Signed-in completions whose save failed; retried automatically on the next successful load. */
+  unsavedSolves?: GuestCompletion[]
 }
 
 export const MAX_MISTAKES = 4

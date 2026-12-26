@@ -91,7 +91,9 @@ export function fetchMe() {
   return requestWithRetry<{ profile: Profile | null; googleEnabled: boolean; googleClientId: string | null }>(
     '/api/auth/me',
     undefined,
-    [800, 1800],
+    // 5 attempts spread over ~9s of delays (plus request time) so a slow Render cold start
+    // does not look signed out. Normal 200/401 responses return on the first attempt.
+    [800, 1500, 2500, 4000],
   )
 }
 
@@ -275,6 +277,7 @@ export interface LeaderboardResponse {
   scope: LeaderboardScope
   periodLabel: string
   totalPlayers: number
+  scoredPlayers?: number
   rows: LeaderboardRow[]
   currentUser: LeaderboardCurrentUser | null
   currentUserRank: {

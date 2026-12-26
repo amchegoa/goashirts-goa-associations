@@ -188,6 +188,7 @@ export function payloadFromSnapshot(
     scope,
     periodLabel: leaderboardPeriodLabel(scope, snapshot.todayIST),
     totalPlayers: sorted.length,
+    scoredPlayers: scope === 'daily' ? sorted.filter((entry) => entry.score > 0 || entry.stars !== null).length : sorted.length,
     rows,
     currentUser,
     currentUserRank,

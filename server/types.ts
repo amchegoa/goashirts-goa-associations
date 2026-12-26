@@ -216,6 +216,8 @@ export interface LeaderboardPayload {
   scope: LeaderboardScope
   periodLabel: string
   totalPlayers: number
+  /** Players who scored in this scope (Today excludes players with no daily score). */
+  scoredPlayers?: number
   rows: LeaderboardRow[]
   currentUser: CurrentUserSummary | null
   currentUserRank: CurrentUserRank | null

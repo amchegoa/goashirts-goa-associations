@@ -105,7 +105,13 @@ export function createApp(
       minted = minted.concat(result.minted)
       referralBonusAwarded = Math.max(referralBonusAwarded, result.referralBonusAwarded)
     }
-    if (guestProgress.length) store.invalidateLeaderboardCache()
+    if (guestProgress.length) {
+      // store.complete() reads ranks from the cached board, which predates the merged solves.
+      // Clear the cache first, then recompute so the returned ranks match the live leaderboard.
+      store.invalidateLeaderboardCache()
+      const fresh = await profileWithRanks(userId)
+      if (fresh) profile = fresh
+    }
     return { profile, minted, referralBonusAwarded }
   }
 
@@ -530,8 +536,15 @@ export function createApp(
           deviceId: device.deviceId,
         }),
       )
+      // store.complete() reads ranks from the cached board, which predates this solve.
+      // Clear the cache first, then recompute so the returned ranks match the live leaderboard.
       store.invalidateLeaderboardCache()
-      res.json(result)
+      const freshRanks = await maybe(store.playerRanks(userId, istDate))
+      res.json({
+        ...result,
+        ...freshRanks,
+        profile: { ...result.profile, ...freshRanks },
+      })
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Could not record solve' })
     }

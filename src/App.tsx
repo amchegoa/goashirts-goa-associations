@@ -106,6 +106,7 @@ import {
   type DifficultyGrade,
   type GameState,
   type GuestCard,
+  type GuestCompletion,
   type PlayMode,
   type Puzzle,
 } from './game/types'
@@ -333,7 +334,21 @@ export default function App() {
   const [showResults, setShowResults] = useState(boot.dailyGame?.status === 'won' || boot.dailyGame?.status === 'lost')
   const [rulesOpen, setRulesOpen] = useState(() => !hasSeenRules())
   const [scoringOpen, setScoringOpen] = useState(false)
-  const [lastScore, setLastScore] = useState(0)
+  const [lastScore, setLastScore] = useState(() =>
+    boot.dailyDate === today &&
+    boot.dailyGame &&
+    boot.dailyGame.puzzleId === dailyPuzzle.id &&
+    boot.dailyGame.status !== 'playing' &&
+    boot.dailyScoreDate === today &&
+    typeof boot.dailyScore === 'number'
+      ? boot.dailyScore
+      : 0,
+  )
+  const [dailyScoreDate, setDailyScoreDate] = useState<string | null>(boot.dailyScoreDate ?? null)
+  const dailyScoreRef = useRef<number | null>(typeof boot.dailyScore === 'number' ? boot.dailyScore : null)
+  const [unsavedQueue, setUnsavedQueue] = useState<GuestCompletion[]>(boot.unsavedSolves ?? [])
+  const unsavedQueueRef = useRef<GuestCompletion[]>(boot.unsavedSolves ?? [])
+  const profileRef = useRef<Profile | null>(null)
   const [copied, setCopied] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [googleClientId, setGoogleClientId] = useState<string | null>(null)
@@ -430,10 +445,13 @@ export default function App() {
       guestCards,
       guestSerial,
       guestLog,
+      dailyScore: dailyScoreRef.current,
+      dailyScoreDate,
+      unsavedSolves: unsavedQueue,
     }
     persistRef.current = next
     savePersist(next)
-  }, [muted, stats, game, levels, mode, today, hintsBalance, totalScore, guestCards, guestSerial, guestLog])
+  }, [muted, stats, game, levels, mode, today, hintsBalance, totalScore, guestCards, guestSerial, guestLog, lastScore, dailyScoreDate, unsavedQueue])
 
   useEffect(() => {
     try {
@@ -444,7 +462,9 @@ export default function App() {
     }
     void fetchMe()
       .then((data) => {
+        profileRef.current = data.profile
         setProfile(data.profile)
+        if (data.profile && unsavedQueueRef.current.length) void syncUnsavedSolves()
         setGoogleClientId(data.googleClientId)
         if (data.profile) {
           setHintsBalance(data.profile.hintsBalance)
@@ -472,6 +492,10 @@ export default function App() {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [coinsOpen])
+
+  useEffect(() => {
+    profileRef.current = profile
+  }, [profile])
 
   useEffect(() => {
     if (!profileMenuOpen) return
@@ -682,6 +706,10 @@ export default function App() {
       won,
     })
     setLastScore(score)
+    if (rankedDaily) {
+      dailyScoreRef.current = score
+      setDailyScoreDate(today)
+    }
     setTotalScore((value) => value + score)
     setLevels((current) =>
       recordLevelResult(current, puzzle.id, won, next.mistakes, next.hintsUsed, starsForResult(won, next.mistakes), score),
@@ -701,6 +729,7 @@ export default function App() {
       try {
         const result = await completePuzzleWithRetry(logItem)
         setUnsavedSolve(null)
+        forgetUnsavedSolve(logItem)
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
@@ -717,6 +746,7 @@ export default function App() {
       } catch {
         // Keep local progress, but tell the player the save failed and offer a retry.
         setUnsavedSolve(logItem)
+        rememberUnsavedSolve(logItem)
       }
     } else {
       if (rankedDaily) {
@@ -742,12 +772,50 @@ export default function App() {
   }
 
 
+  const sameSolve = (a: GuestCompletion, b: GuestCompletion) =>
+    a.puzzleId === b.puzzleId && a.mode === b.mode && (a.mode === 'archive' || a.istDate === b.istDate)
+
+  const rememberUnsavedSolve = (item: GuestCompletion) => {
+    const next = [...unsavedQueueRef.current.filter((entry) => !sameSolve(entry, item)), item]
+    unsavedQueueRef.current = next
+    setUnsavedQueue(next)
+  }
+
+  const forgetUnsavedSolve = (item: GuestCompletion) => {
+    const next = unsavedQueueRef.current.filter((entry) => !sameSolve(entry, item))
+    if (next.length === unsavedQueueRef.current.length) return
+    unsavedQueueRef.current = next
+    setUnsavedQueue(next)
+  }
+
+  // After a reload, saves that failed earlier are still queued locally. Once the session
+  // check succeeds, push them to the server so the player does not have to tap Retry.
+  const syncUnsavedSolves = async () => {
+    const pending = [...unsavedQueueRef.current]
+    for (const item of pending) {
+      if (!profileRef.current) return
+      try {
+        const result = await completePuzzleWithRetry(item)
+        forgetUnsavedSolve(item)
+        setUnsavedSolve((current) => (current && sameSolve(current, item) ? null : current))
+        setProfile(result.profile)
+        setHintsBalance(result.profile.hintsBalance)
+        setTotalScore(result.profile.totalScore)
+      } catch (error) {
+        // Rejected outright (e.g. a daily from a previous day): drop it rather than retry forever.
+        const status = error && typeof error === 'object' && 'status' in error ? Number((error as { status: number }).status) : 0
+        if (status >= 400 && status < 500 && status !== 401 && status !== 429) forgetUnsavedSolve(item)
+      }
+    }
+  }
+
   const retryUnsavedSolve = async () => {
     if (!unsavedSolve || saveRetrying) return
     setSaveRetrying(true)
     try {
       const result = await completePuzzleWithRetry(unsavedSolve)
       setUnsavedSolve(null)
+      forgetUnsavedSolve(unsavedSolve)
       setProfile(result.profile)
       setHintsBalance(result.profile.hintsBalance)
       setTotalScore(result.profile.totalScore)
@@ -1652,7 +1720,7 @@ export default function App() {
                 </button>
               </div>
 
-            {unsavedSolve && (
+            {unsavedSolve && !(showResults && game.status !== 'playing' && !lifeOfferOpen) && (
               <div className="save-retry-note" role="status">
                 <span>Couldn’t save this score. Your progress is still on this phone.</span>
                 <button type="button" className="save-retry-btn" disabled={saveRetrying} onClick={() => void retryUnsavedSolve()}>
