@@ -687,6 +687,10 @@ export class MemoryStore {
     return entries.sort((a, b) => compareEntries(scope, a, b))
   }
 
+  invalidateLeaderboardCache(): void {
+    this.leaderboardCache.invalidate()
+  }
+
   leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
     if (isCacheableScope(scope)) {
       const key = leaderboardCacheKey(gameId, scope, istDate)

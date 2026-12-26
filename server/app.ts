@@ -77,6 +77,8 @@ export function createApp(
     guestProgress: GuestSyncItem[],
     deviceId: string,
   ): Promise<{ profile: PublicProfile; minted: unknown[]; referralBonusAwarded: number }> => {
+    if (guestProgress.length) store.invalidateLeaderboardCache()
+
     let minted: unknown[] = []
     let profile = (await profileWithRanks(userId))!
     let referralBonusAwarded = 0
@@ -103,6 +105,7 @@ export function createApp(
       minted = minted.concat(result.minted)
       referralBonusAwarded = Math.max(referralBonusAwarded, result.referralBonusAwarded)
     }
+    if (guestProgress.length) store.invalidateLeaderboardCache()
     return { profile, minted, referralBonusAwarded }
   }
 
@@ -182,6 +185,7 @@ export function createApp(
       )
       const guestProgress = Array.isArray(req.body.guestProgress) ? (req.body.guestProgress as GuestSyncItem[]) : []
       const synced = await syncGuestProgress(user.id, guestProgress, device.deviceId)
+      store.invalidateLeaderboardCache()
       setSession(res, user.id)
       res.json({
         profile: synced.profile,
@@ -214,8 +218,23 @@ export function createApp(
       return
     }
     loginLimiter.clear(req.ip, email)
-    setSession(res, user.id)
-    res.json({ profile: await profileWithRanks(user.id) })
+    try {
+      const guestProgress = Array.isArray(req.body.guestProgress) ? (req.body.guestProgress as GuestSyncItem[]) : []
+      const device = deviceOf(req, res)
+      const synced = guestProgress.length
+        ? await syncGuestProgress(user.id, guestProgress, device.deviceId)
+        : { profile: (await profileWithRanks(user.id))!, minted: [], referralBonusAwarded: 0 }
+      if (guestProgress.length) store.invalidateLeaderboardCache()
+      setSession(res, user.id)
+      res.json({
+        profile: synced.profile,
+        minted: synced.minted,
+        referralBonusAwarded: synced.referralBonusAwarded,
+      })
+    } catch (error) {
+      const status = error && typeof error === 'object' && 'status' in error ? Number((error as { status: number }).status) : 500
+      res.status(status || 500).json({ error: error instanceof Error ? error.message : 'Sign in failed' })
+    }
   })
 
   app.post('/api/auth/logout', (_req, res) => {
@@ -276,6 +295,7 @@ export function createApp(
         }
         await maybe(store.linkGoogle(existing.id, identity.sub))
         const synced = await syncGuestProgress(existing.id, guestProgress, device.deviceId)
+        store.invalidateLeaderboardCache()
         setSession(res, existing.id)
         res.json({
           profile: synced.profile,
@@ -338,6 +358,7 @@ export function createApp(
         }),
       )
       const synced = await syncGuestProgress(user.id, guestProgress, device.deviceId)
+      store.invalidateLeaderboardCache()
       setSession(res, user.id)
       res.json({
         profile: synced.profile,
@@ -509,6 +530,7 @@ export function createApp(
           deviceId: device.deviceId,
         }),
       )
+      store.invalidateLeaderboardCache()
       res.json(result)
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Could not record solve' })

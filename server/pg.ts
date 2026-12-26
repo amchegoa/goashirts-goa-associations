@@ -1034,6 +1034,10 @@ export class PgStore {
     return ids
   }
 
+  invalidateLeaderboardCache(): void {
+    this.leaderboardCache.invalidate()
+  }
+
   async leaderboard(scope: LeaderboardScope, istDate: string, currentUserId?: string, gameId: GameId = 'goa-connect') {
     currentUserId = optionalUuid(currentUserId)
     if (isCacheableScope(scope)) {

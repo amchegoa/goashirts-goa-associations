@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  completePuzzle,
+  completePuzzleWithRetry,
   fetchLeaderboard,
   fetchMe,
   fetchProfileDetails,
@@ -340,6 +340,16 @@ export default function App() {
   const [googleCredential, setGoogleCredential] = useState('')
   const [googleNeedsUsername, setGoogleNeedsUsername] = useState(false)
   const [practiceNote, setPracticeNote] = useState('')
+  const [unsavedSolve, setUnsavedSolve] = useState<{
+    puzzleId: number
+    mode: 'daily' | 'archive'
+    istDate: string
+    mistakes: number
+    hintsUsed: number
+    bankedHintsUsed?: number
+    won: boolean
+  } | null>(null)
+  const [saveRetrying, setSaveRetrying] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register')
   const [authError, setAuthError] = useState('')
@@ -689,7 +699,8 @@ export default function App() {
 
     if (profile) {
       try {
-        const result = await completePuzzle(logItem)
+        const result = await completePuzzleWithRetry(logItem)
+        setUnsavedSolve(null)
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
@@ -704,7 +715,8 @@ export default function App() {
           window.setTimeout(() => setBonusToast(''), 2200)
         }
       } catch {
-        // Keep local progress if the ledger is briefly unavailable.
+        // Keep local progress, but tell the player the save failed and offer a retry.
+        setUnsavedSolve(logItem)
       }
     } else {
       if (rankedDaily) {
@@ -727,6 +739,24 @@ export default function App() {
 
     if (options?.deferResults) return
     setShowResults(true)
+  }
+
+
+  const retryUnsavedSolve = async () => {
+    if (!unsavedSolve || saveRetrying) return
+    setSaveRetrying(true)
+    try {
+      const result = await completePuzzleWithRetry(unsavedSolve)
+      setUnsavedSolve(null)
+      setProfile(result.profile)
+      setHintsBalance(result.profile.hintsBalance)
+      setTotalScore(result.profile.totalScore)
+      setShareRank(unsavedSolve.mode === 'daily' ? result.dailyRank : result.allTimeRank)
+    } catch {
+      // Keep the notice so the player can try again.
+    } finally {
+      setSaveRetrying(false)
+    }
   }
 
   const startDaily = () => {
@@ -1404,7 +1434,7 @@ export default function App() {
           window.setTimeout(() => setBonusToast(''), 2200)
         }
       } else {
-        const result = await loginAccount({ email: authForm.email, password: authForm.password })
+        const result = await loginAccount({ email: authForm.email, password: authForm.password, guestProgress: guestLog })
         setProfile(result.profile)
         setHintsBalance(result.profile.hintsBalance)
         setTotalScore(result.profile.totalScore)
@@ -1621,6 +1651,15 @@ export default function App() {
                   <svg className="levels-chevron" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
               </div>
+
+            {unsavedSolve && (
+              <div className="save-retry-note" role="status">
+                <span>Couldn’t save this score. Your progress is still on this phone.</span>
+                <button type="button" className="save-retry-btn" disabled={saveRetrying} onClick={() => void retryUnsavedSolve()}>
+                  {saveRetrying ? 'Saving…' : 'Retry'}
+                </button>
+              </div>
+            )}
               <div className="meta-subline meta-subline-full">
                 <span className="meta-puzzle-no">{mode === 'level' ? `Starter #${levelId}` : `Daily #${puzzleNumber}`}</span>
                 <span className="meta-sub-sep" aria-hidden="true">·</span>
@@ -1954,6 +1993,8 @@ export default function App() {
             data={ranks}
             loading={ranksLoading}
             isSignedIn={Boolean(profile)}
+            allTimeRank={profile?.allTimeRank ?? null}
+            allTimeScore={profile?.totalScore ?? null}
             onOpenProfile={(username) => setViewingPlayer(username)}
             onSignInRequest={() => {
               setAuthMode('register')
@@ -2797,6 +2838,15 @@ export default function App() {
               <span className="result-badge-text">{resultSubtext(game.mistakes, game.status === 'won')}</span>
             </div>
             {practiceNote && <p className="practice-note">{practiceNote}</p>}
+            {unsavedSolve && (
+              <div className="save-retry-note" role="status">
+                <span>Couldn’t save this score. Your progress is still on this phone.</span>
+                <button type="button" className="save-retry-btn" disabled={saveRetrying} onClick={() => void retryUnsavedSolve()}>
+                  {saveRetrying ? 'Saving…' : 'Retry'}
+                </button>
+              </div>
+            )}
+
             <ResultShareCard
               puzzleNumber={puzzleNumber}
               mode={shareMode}

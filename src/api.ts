@@ -29,21 +29,70 @@ export interface MintedCard {
   region: string
 }
 
+class ApiError extends Error {
+  status: number
+  retryable: boolean
+  constructor(message: string, status: number, retryable: boolean) {
+    super(message)
+    this.status = status
+    this.retryable = retryable
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function isTransientStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504 || status >= 500
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-    ...init,
-  })
-  const data = (await response.json()) as T & { error?: string }
+  let response: Response
+  try {
+    response = await fetch(path, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+      ...init,
+    })
+  } catch (error) {
+    throw new ApiError(error instanceof Error ? error.message : 'Network error', 0, true)
+  }
+  const text = await response.text()
+  let data: (T & { error?: string }) | null = null
+  try {
+    data = JSON.parse(text) as T & { error?: string }
+  } catch {
+    throw new ApiError('Unexpected response', response.status, true)
+  }
   if (!response.ok) {
-    throw new Error(data.error || 'Request failed')
+    throw new ApiError(data.error || 'Request failed', response.status, isTransientStatus(response.status))
   }
   return data
 }
 
+async function requestWithRetry<T>(path: string, init: RequestInit | undefined, delays: number[]): Promise<T> {
+  let lastError: unknown
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    if (attempt > 0) await sleep(delays[attempt - 1])
+    try {
+      return await request<T>(path, init)
+    } catch (error) {
+      lastError = error
+      const retryable = error instanceof ApiError ? error.retryable : true
+      if (!retryable || attempt === delays.length) throw error
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Request failed')
+}
+
 export function fetchMe() {
-  return request<{ profile: Profile | null; googleEnabled: boolean; googleClientId: string | null }>('/api/auth/me')
+  // 3 attempts: immediate, then ~800ms, then ~1800ms. A cold start must not look signed out.
+  return requestWithRetry<{ profile: Profile | null; googleEnabled: boolean; googleClientId: string | null }>(
+    '/api/auth/me',
+    undefined,
+    [800, 1800],
+  )
 }
 
 export function fetchAuthConfig() {
@@ -93,8 +142,8 @@ export function registerAccount(body: {
   })
 }
 
-export function loginAccount(body: { email: string; password: string }) {
-  return request<{ profile: Profile }>('/api/auth/login', {
+export function loginAccount(body: { email: string; password: string; guestProgress?: unknown[] }) {
+  return request<{ profile: Profile; minted?: MintedCard[]; referralBonusAwarded?: number }>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify(body),
   })
@@ -142,6 +191,15 @@ export function completePuzzle(body: {
     method: 'POST',
     body: JSON.stringify(body),
   })
+}
+
+export function completePuzzleWithRetry(body: Parameters<typeof completePuzzle>[0]) {
+  // Initial try plus 2 retries on network errors, 5xx, or a non-JSON response.
+  return requestWithRetry<Awaited<ReturnType<typeof completePuzzle>>>(
+    '/api/completions',
+    { method: 'POST', body: JSON.stringify(body) },
+    [400, 1200],
+  )
 }
 
 export function spendCoins(body: {

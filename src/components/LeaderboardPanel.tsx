@@ -31,6 +31,8 @@ export function LeaderboardPanel({
   data,
   loading,
   isSignedIn,
+  allTimeRank = null,
+  allTimeScore = null,
   onOpenProfile,
   onSignInRequest,
   onFollowChanged,
@@ -40,6 +42,8 @@ export function LeaderboardPanel({
   data: LeaderboardResponse | null
   loading: boolean
   isSignedIn: boolean
+  allTimeRank?: number | null
+  allTimeScore?: number | null
   onOpenProfile: (username: string) => void
   onSignInRequest: () => void
   onFollowChanged: () => void
@@ -255,8 +259,16 @@ export function LeaderboardPanel({
                 </span>
               </div>
             ) : scope === 'daily' ? (
-              <div className="lb-your-rank muted">
+              <div className="lb-your-rank muted lb-today-alltime">
                 <span>Play today’s Goa Connect to enter Today’s board.</span>
+                {allTimeRank != null && allTimeScore != null && allTimeScore > 0 ? (
+                  <span className="lb-today-alltime-rank">
+                    All-Time #{allTimeRank.toLocaleString('en-US')} · {formatPoints(allTimeScore)}
+                  </span>
+                ) : null}
+                <button type="button" className="lb-signin-pill" onClick={() => onScopeChange('all')}>
+                  All-Time
+                </button>
               </div>
             ) : null
           ) : scope !== 'following' ? (

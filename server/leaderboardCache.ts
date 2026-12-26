@@ -45,8 +45,10 @@ export function makeSnapshot(
 ): BoardSnapshot {
   const rankByUser = new Map<string, number>()
   for (let i = 0; i < sorted.length; i += 1) rankByUser.set(sorted[i].userId, i + 1)
-  // Tests exercise read-after-write freshness, so the cache is bypassed under vitest.
-  const ttl = process.env.VITEST ? 0 : LEADERBOARD_CACHE_TTL_MS
+  // Existing suites expect read-after-write freshness, so the cache is bypassed under vitest
+  // unless a test opts in with LEADERBOARD_CACHE_TEST=1.
+  const ttl =
+    process.env.VITEST && process.env.LEADERBOARD_CACHE_TEST !== '1' ? 0 : LEADERBOARD_CACHE_TTL_MS
   return { scope, todayIST, gameId, sorted, rankByUser, expiresAt: now + ttl }
 }
 
@@ -54,6 +56,7 @@ export function makeSnapshot(
 export class LeaderboardCache {
   private snapshots = new Map<string, BoardSnapshot>()
   private inflight = new Map<string, Promise<BoardSnapshot>>()
+  private generation = 0
 
   private remember(key: string, snapshot: BoardSnapshot): void {
     this.snapshots.delete(key)
@@ -81,6 +84,13 @@ export class LeaderboardCache {
     return snapshot
   }
 
+  /** Drop cached boards so the next read rebuilds from the latest scores. */
+  invalidate(): void {
+    this.generation += 1
+    this.snapshots.clear()
+    this.inflight.clear()
+  }
+
   getAsync(
     key: string,
     build: () => Promise<LeaderboardEntry[]>,
@@ -90,22 +100,26 @@ export class LeaderboardCache {
     if (hit) return Promise.resolve(hit)
     const pending = this.inflight.get(key)
     if (pending) return pending
+    const generation = this.generation
     const promise = build()
       .then((sorted) => {
         const snapshot = makeSnapshot(meta.scope, meta.todayIST, meta.gameId, sorted)
+        // A completion or registration during this build makes the snapshot stale.
+        if (generation !== this.generation) {
+          return this.getAsync(key, build, meta)
+        }
         this.remember(key, snapshot)
         return snapshot
       })
       .finally(() => {
-        this.inflight.delete(key)
+        if (this.inflight.get(key) === promise) this.inflight.delete(key)
       })
     this.inflight.set(key, promise)
     return promise
   }
 
   clear(): void {
-    this.snapshots.clear()
-    this.inflight.clear()
+    this.invalidate()
   }
 }
 
